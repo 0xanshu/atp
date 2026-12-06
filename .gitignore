@@ -10,4 +10,5 @@ coverage
 bin/
 *.test
 apps/api/coverage.out
+*.tsbuildinfo
 PLATFORM_PLAN.md

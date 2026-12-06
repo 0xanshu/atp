@@ -13,21 +13,13 @@ jobs:
   js:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      SKIP_ENV_VALIDATION: "1"
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           filter: blob:none
-      - name: Setup Go
-        uses: actions/setup-go@v6
-        with:
-          go-version-file: apps/api/go.mod
-
-      - name: Install golangci-lint
-        uses: golangci/golangci-lint-action@v9
-        with:
-          version: v2.15.0
-          install-only: true
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version

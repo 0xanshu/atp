@@ -18,7 +18,7 @@ export function parseEnv<T extends z.ZodTypeAny>(
       .join('\n');
     throw new Error(`Invalid environment variables:\n${details}`);
   }
-  return result.data;
+  return result.data as z.infer<T>;
 }
 
 export const webEnv = () => parseEnv(webEnvSchema);

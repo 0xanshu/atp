@@ -3,9 +3,9 @@
   "private": true,
   "scripts": {
     "build": "go build -o bin/api ./cmd/api",
-    "lint": "golangci-lint run",
-    "typecheck": "go vet ./...",
-    "test": "go test -race ./...",
+    "go:lint": "golangci-lint run",
+    "go:typecheck": "go vet ./...",
+    "go:test": "go test -race ./...",
     "dev": "bun --env-file=../../.env run go run ./cmd/api"
   }
 }
