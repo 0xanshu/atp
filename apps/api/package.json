@@ -6,6 +6,6 @@
     "lint": "golangci-lint run",
     "typecheck": "go vet ./...",
     "test": "go test -race ./...",
-    "dev": "go run ./cmd/api"
+    "dev": "bun --env-file=../../.env run go run ./cmd/api"
   }
 }
