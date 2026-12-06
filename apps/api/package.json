@@ -1,0 +1,11 @@
+{
+  "name": "@atp/api",
+  "private": true,
+  "scripts": {
+    "build": "go build -o bin/api ./cmd/api",
+    "lint": "golangci-lint run",
+    "typecheck": "go vet ./...",
+    "test": "go test -race ./...",
+    "dev": "go run ./cmd/api"
+  }
+}
