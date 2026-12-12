@@ -2,6 +2,8 @@ import "../styles/globals.css";
 
 import { type Metadata } from "next";
 import { Geist, JetBrains_Mono, Geist_Mono } from "next/font/google";
+import { ThemeProvider } from "~/components/theme-provider";
+import { ThemeToggle } from "~/components/theme-toggle";
 import { cn } from "~/lib/utils";
 
 const geistMonoHeading = Geist_Mono({
@@ -31,6 +33,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={cn(
         geist.variable,
         "font-mono",
@@ -38,7 +41,14 @@ export default function RootLayout({
         geistMonoHeading.variable,
       )}
     >
-      <body>{children}</body>
+      <body>
+        <ThemeProvider>
+          <div className="fixed top-4 right-4 z-50">
+            <ThemeToggle />
+          </div>
+          {children}
+        </ThemeProvider>
+      </body>
     </html>
   );
 }
