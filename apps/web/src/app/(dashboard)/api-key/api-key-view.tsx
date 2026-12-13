@@ -1,0 +1,168 @@
+"use client";
+
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  ActivityIcon,
+  CheckIcon,
+  KeyIcon,
+} from "~/components/dashboard/icons";
+import {
+  CARD_CLS,
+  ENTER_CLS,
+  OUTLINE_BUTTON_CLS,
+  PageLayout,
+} from "~/components/dashboard/ui";
+import { cn } from "~/lib/utils";
+
+const HARDCODED_API_KEY = "atp_live_9f4c2b8e1a7d3c60e5f2b4a8";
+
+export function ApiKeyView() {
+  const [created, setCreated] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [pingReceivedAt, setPingReceivedAt] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(copyTimerRef.current), []);
+
+  function createApiKey() {
+    setCreated(true);
+    setCopied(false);
+    setPingReceivedAt(null);
+  }
+
+  async function copyKey() {
+    try {
+      await navigator.clipboard.writeText(HARDCODED_API_KEY);
+      setCopied(true);
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard unavailable
+    }
+  }
+
+  function simulatePing() {
+    setPingReceivedAt(
+      new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      }),
+    );
+  }
+
+  return (
+    <PageLayout
+      title="API Keys"
+      subtitle="Create an API key for your trading bot and verify connectivity."
+      action={
+        <button
+          type="button"
+          className="cursor-pointer rounded-lg bg-[var(--ad-accent)] px-3.5 py-2 text-[12.5px] font-medium text-white transition-transform duration-150 ease-[var(--ad-ease-out)] hover:opacity-90 active:scale-[0.96]"
+          onClick={createApiKey}
+        >
+          Create API key
+        </button>
+      }
+    >
+      <div className="flex flex-col gap-3.5">
+        <section
+          className={cn(CARD_CLS, ENTER_CLS)}
+          style={{ "--i": 2 } as CSSProperties}
+        >
+          <header className="flex flex-wrap items-center justify-between gap-2.5">
+            <h2 className="m-0 text-[14px] font-semibold">Your API key</h2>
+          </header>
+          {created ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ad-border)] pt-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <KeyIcon size={16} className="flex-none text-[var(--ad-text-2)]" />
+                <code className="truncate rounded-[6px] border border-[var(--ad-border)] bg-[var(--ad-surface)] px-2 py-1 font-mono text-[12.5px]">
+                  {HARDCODED_API_KEY}
+                </code>
+              </div>
+              <button
+                type="button"
+                className={OUTLINE_BUTTON_CLS}
+                onClick={() => void copyKey()}
+              >
+                {copied ? "Copied" : "Copy key"}
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ad-border)] pt-3">
+              <p className="m-0 text-[13px] text-[var(--ad-text-2)]">
+                No API key created yet. Create a key to authenticate your bot.
+              </p>
+              <button
+                type="button"
+                className={OUTLINE_BUTTON_CLS}
+                onClick={createApiKey}
+              >
+                Create API key
+              </button>
+            </div>
+          )}
+        </section>
+
+        {created && (
+          <section
+            className={cn(CARD_CLS, ENTER_CLS)}
+            style={{ "--i": 2.5 } as CSSProperties}
+          >
+            <header className="flex flex-wrap items-center justify-between gap-2.5">
+              <h2 className="m-0 text-[14px] font-semibold">Ping status</h2>
+              {pingReceivedAt ? (
+                <span className="inline-flex items-center gap-[5px] rounded-full bg-[color-mix(in_srgb,var(--ad-good)_12%,transparent)] px-[9px] py-[3px] text-[11.5px] font-medium text-[var(--ad-good)]">
+                  <CheckIcon size={13} strokeWidth={2} />
+                  Ping received
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-[5px] rounded-full bg-[color-mix(in_srgb,var(--ad-warn)_14%,transparent)] px-[9px] py-[3px] text-[11.5px] font-medium text-[var(--ad-warn)]">
+                  <ActivityIcon size={13} strokeWidth={2} />
+                  Waiting for ping…
+                </span>
+              )}
+            </header>
+
+            <div
+              className="flex flex-col gap-3 border-t border-[var(--ad-border)] pt-3"
+              role="status"
+              aria-live="polite"
+            >
+              <p className="m-0 text-[13px] text-[var(--ad-text-2)]">
+                {pingReceivedAt
+                  ? `Received ping at ${pingReceivedAt}. Your API key is active.`
+                  : "Waiting for your client to send a ping with this API key."}
+              </p>
+
+              <code className="overflow-x-auto rounded-lg border border-[var(--ad-border)] bg-[var(--ad-surface)] px-3 py-2 font-mono text-[12px] text-[var(--ad-text)]">
+                {`curl -H "Authorization: Bearer ${HARDCODED_API_KEY}" https://api.atp.markets/v1/ping`}
+              </code>
+
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {pingReceivedAt ? (
+                  <button
+                    type="button"
+                    className={OUTLINE_BUTTON_CLS}
+                    onClick={() => setPingReceivedAt(null)}
+                  >
+                    Listen again
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className={OUTLINE_BUTTON_CLS}
+                    onClick={simulatePing}
+                  >
+                    Simulate ping
+                  </button>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+      </div>
+    </PageLayout>
+  );
+}

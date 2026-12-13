@@ -1,626 +1,183 @@
 # ATP Design System
 
-Global rules for every web surface: dashboards, settings, lists, onboarding, and forms. This is not a page template.
+Global design specification for `@atp/web` covering the sign-in/sign-up screen (`AuthScreen`) and the authenticated dashboard (`Dashboard` and its feature modules).
 
-**Evidence base:** the full auth screen and its shadcn `base-nova` tokens on branch `pr-1`. `main` contains only the scaffold sign-in button, without the form, state, or token evidence needed for this system. Values below are normalized from the `pr-1` implementation; exact CSS custom properties live in `apps/web/src/styles/globals.css`.
+**Evidence base:**
+- Tokens & keyframes: [globals.css](file:///Users/anshu/Developer/atp/apps/web/src/styles/globals.css), [layout.tsx](file:///Users/anshu/Developer/atp/apps/web/src/app/layout.tsx)
+- Auth surface: [sign-in/page.tsx](file:///Users/anshu/Developer/atp/apps/web/src/app/sign-in/page.tsx), [auth-screen.tsx](file:///Users/anshu/Developer/atp/apps/web/src/app/sign-in/auth-screen.tsx)
+- Dashboard shell & pages: [dashboard.tsx](file:///Users/anshu/Developer/atp/apps/web/src/components/block/dashboard.tsx), `apps/web/src/components/dashboard/*`
 
 ---
 
 ## 1. Principles
 
-1. **Calm surfaces, loud signals.** Keep the canvas and cards quiet; reserve saturation for action, selection, and data.  
-   *Rationale:* trading information needs the attention, not the chrome.
-2. **Sharp geometry, soft separation.** Square corners and 1px rules do the structural work; shadows are only for floating layers.  
-   *Rationale:* precise, tool-like, and easier to scan than decorative softness.
-3. **Type carries hierarchy.** Sans for interface text, mono for headings and numbers.  
-   *Rationale:* labels stay readable and figures align.
-4. **One primary action per view.** Everything else is secondary, outline, ghost, or a link.  
-   *Rationale:* fewer competing decisions means faster, safer actions.
-5. **State is never implied.** Loading, disabled, error, success, and selection are visible and announced.  
-   *Rationale:* financial and account actions require trust.
+1. **Layered calm surfaces, scoped accent signals.** Both auth and dashboard chrome use subtle neutral steps (`--ad-bg`, `--ad-surface`, `--ad-surface-2`) separated by 1px hairline borders (`--ad-border`), reserving `--ad-accent` and semantic status colors (`--ad-good`, `--ad-warn`, `--ad-bad`) for active controls, deltas, and live states.
+2. **Consistent crisp corners.** Cards use `12px` (`rounded-xl`), inputs and inner blocks use `10px` (`rounded-[10px]`), buttons and segmented tracks use `8px`–`9px`, and pills/switches/avatars use `rounded-full`. (`--radius: 0` remains on unused `components/ui/*` shadcn base primitives.)
+3. **Typography separates prose from telemetry.** `Geist` (`font-sans`) drives the dashboard UI, `Geist Mono` (`--font-heading`) drives shadcn card titles, and `JetBrains Mono` (`--font-mono`) drives root defaults, API keys, and code blocks. All numeric values use `tabular-nums`.
+4. **Viewport-first overview, progressive detail.** Overview fits key metrics, open games, and top traders inside the desktop viewport; deep market inspection lives in the collapsible `MarketDetails` right panel.
+5. **Accessible and theme-complete.** Both light and dark themes are first-class via `next-themes` (`storageKey="atp-theme"`), with keyboard navigation (`Escape`, roving `tabIndex` + arrow keys in radiogroups) and `inert` offscreen drawers.
 
 ---
 
-## 2. Design tokens
+## 2. Design Tokens
 
-Use semantic tokens in components. Do not use raw hex values outside the token layer.
+### 2.1 Dashboard Surface & Semantic Tokens (`--ad-*`)
 
-### 2.1 Color
+Defined in `apps/web/src/styles/globals.css` (`:root` and `.dark`):
 
-Hex values are reference approximations of the `oklch()` values in `globals.css`. Both themes are first-class.
+| Token | Semantic role | Light | Dark |
+|---|---|---|---|
+| `--ad-bg` | Outer canvas (floating variant / backdrop) | `#f4f4f6` | `#0c0c0e` |
+| `--ad-surface` | Primary workspace & active pill surface | `#ffffff` | `#131316` |
+| `--ad-surface-2` | Sidebar, details drawer, and card surface | `#fafafa` | `#18181c` |
+| `--ad-border` | Hairline 1px borders and progress tracks | `rgb(24 24 27 / 0.08)` | `rgb(255 255 255 / 0.08)` |
+| `--ad-border-strong` | Hover borders, dashed empty boxes, switch track | `rgb(24 24 27 / 0.14)` | `rgb(255 255 255 / 0.15)` |
+| `--ad-text` | Primary text | `rgb(24 24 27 / 0.94)` | `rgb(250 250 250 / 0.94)` |
+| `--ad-text-2` | Secondary text, nav labels, subtitles | `rgb(24 24 27 / 0.65)` | `rgb(250 250 250 / 0.64)` |
+| `--ad-text-3` | Muted metadata, timestamps, placeholders | `rgb(24 24 27 / 0.44)` | `rgb(250 250 250 / 0.42)` |
+| `--ad-hover` | Interactive hover fill & settled pill fill | `rgb(24 24 27 / 0.045)` | `rgb(255 255 255 / 0.055)` |
+| `--ad-good` | Positive deltas, live status, received ping | `#16a34a` | `#4ade80` |
+| `--ad-bad` | Negative deltas, sign-out destructive action | `#dc2626` | `#f87171` |
+| `--ad-warn` | High-volume market badge, waiting-for-ping status | `#d97706` | `#fbbf24` |
+| `--ad-c1` … `--ad-c4` | Series / trader palette | `#4c9bff`, `#9d8df5`, `#2fd0b5`, `#f2b54a` | Same |
 
-| Token | Semantic role | Light | Dark | Notes |
-|---|---|---|---|---|
-| `--background` | Canvas / page | `#ffffff` | `#09090b` | App background |
-| `--card` | Surface / card | `#ffffff` | `#18181b` | Default panel |
-| `--popover` | Raised surface | `#ffffff` | `#18181b` | Menus, popovers |
-| `--foreground` | Primary text | `#09090b` | `#fafafa` | 19.9:1 / 19.1:1 |
-| `--muted-foreground` | Secondary text | `#71717b` | `#9f9fa9` | 4.83:1 / 7.59:1 |
-| `--primary` | Primary fill, selection fill | `#bb4d00` | `#973c00` | Warm orange; not safe as text in dark |
-| `--primary-foreground` | Text on primary | `#fffbeb` | `#fffbeb` | 4.85:1 / 6.84:1 |
-| `--primary-text` | Links, primary icons, markers | `#bb4d00` | `#fb9d59` | **New token**, 5.03:1 / 9.54:1 |
-| `--secondary` | Neutral surface | `#f4f4f5` | `#27272a` | Secondary buttons |
-| `--muted` | Sunken surface | `#f4f4f5` | `#27272a` | Tracks, headers, hover fill |
-| `--accent` | Emphasis / selection | `#bb4d00` | `#973c00` | Currently duplicates primary |
-| `--destructive` | Danger, errors | `#e7000b` | `#ff6467` | 4.77:1 / 6.89:1 on card |
-| `--destructive-foreground` | Text on danger fill | `#ffffff` | `#09090b` | **New token**, 4.77:1 / 6.89:1 |
-| `--success` | Success confirmation | `#2a7e4f` | `#6fd395` | **New token**, 5.01:1 / 10.83:1 |
-| `--border` | Dividers, card edge | `#e4e4e7` | `#ffffff` 10% | 1px only |
-| `--input` | Field border | `#e4e4e7` | `#ffffff` 15% | 1px only |
-| `--focus` | Focus indicator | `#09090b` | `#fafafa` | **New token**; replaces low-contrast `ring` |
-| `--ring` | Legacy ring | `#9f9fa9` | `#71717b` | Do not use for focus in light mode |
-| `--overlay` | Modal scrim | `#09090b` 48% | `#000000` 64% | **New token**; floating layers |
-| `--chart-1` | Comparison / benchmark | `#ffd230` | `#ffd230` | Warm ordinal palette |
-| `--chart-2` | Secondary series | `#fe9a00` | `#fe9a00` |  |
-| `--chart-3` | Tertiary series | `#e17100` | `#e17100` |  |
-| `--chart-4` | Primary series | `#bb4d00` | `#bb4d00` |  |
-| `--chart-5` | Baseline / muted series | `#973c00` | `#973c00` |  |
+Status pills and callouts derive soft tinted backgrounds via `color-mix(in srgb, <token> 10%–14%, transparent)`.
 
-**Color rules**
-- Entries marked **New token** are required additions; the rest map to the auth theme.
-- Primary is for the main action, selected state, and key emphasis. One primary action per view or section.
-- Use `--primary` for fills. Use `--primary-text` for links, icons, and non-text markers; `--primary` as text fails in dark mode.
-- Danger is for destructive actions and errors only. Never use it for decoration or negative chart series without a sign or label. Error text is specified for card/background surfaces; on muted surfaces use foreground text with a danger icon.
-- Destructive buttons use a solid danger fill and `--destructive-foreground`; do not use danger text on a danger-tinted fill.
-- Success is only for confirmation. Never use it for primary actions.
-- Charts use the warm ordinal palette. Status colors are separate from series colors.
-- Never communicate meaning with color alone; pair with text, icon, or pattern.
-- `accent` must not become a second brand hue. Until resolved, use it for selection emphasis only.
+### 2.2 User-Selectable Accent Presets (`ACCENTS`)
 
-### 2.2 Typography
+Scoped on the `Dashboard` root via `--accent` and `--ad-accent` (`defaultAccent = "amber"`):
 
-| Style | Font | Size / line-height | Weight | Use |
-|---|---|---|---|---|
-| `display` | Geist Mono | 48 / 52 | 500 | Rare hero statement |
-| `h1` | Geist Mono | 36 / 42 | 500 | One page title |
-| `h2` | Geist Mono | 30 / 38 | 500 | Major section |
-| `h3` | Geist Mono | 24 / 32 | 500 | Subsection |
-| `h4` | Geist Mono | 20 / 28 | 500 | Group or panel title |
-| `h5` | Geist Mono | 16 / 24 | 500 | Card title |
-| `body` | Geist Sans | 16 / 26 | 400 | Long-form and descriptions |
-| `body-sm` | Geist Sans | 14 / 22 | 400 | Default interface text |
-| `label` | Geist Sans | 14 / 20 | 500 | Field labels, navigation |
-| `button` | Geist Sans | 14 / 20 | 500 | Button and tab labels |
-| `caption` | Geist Sans | 12 / 18 | 400 | Metadata, helper text, timestamps |
-| `overline` | Geist Sans | 12 / 16 | 500 | Section eyebrow; uppercase + 0.08em tracking |
-| `data` | JetBrains Mono | 13 / 18 | 500 | Prices, percentages, IDs, tabular figures |
-
-**Type rules**
-- Use `font-variant-numeric: tabular-nums` for all aligned numbers. Use mono for figures, not paragraphs.
-- Keep body measure at 45–65 characters; helper text at 45–60; headings under 32.
-- Do not skip heading levels. One `h1` per page; card titles are `h5`.
-- Weights: 400, 500, 600 only. Never use 700+ for interface text.
-- Left-align text. Do not justify. Do not use all caps for sentences; only the `overline` style.
-- Minimum text size is 12px. Never use 10px or 11px for interactive text.
-- Use a single ellipsis character (`…`), not three periods.
-
-### 2.3 Spacing
-
-4px base unit. Use only these steps.
-
-| Token | px | Typical use |
+| Key | Label | Hex |
 |---|---|---|
-| `space-0` | 0 | Reset |
-| `space-1` | 4 | Icon/text gaps, tight offsets |
-| `space-2` | 8 | Label to input, inline gaps |
-| `space-3` | 12 | Compact padding, button icon gap |
-| `space-4` | 16 | Default gap, field spacing, card padding |
-| `space-5` | 20 | Large control padding |
-| `space-6` | 24 | Section gaps, large card padding, tablet gutter |
-| `space-8` | 32 | Desktop gutter, section separation |
-| `space-10` | 40 | Large control height |
-| `space-12` | 48 | Page section |
-| `space-16` | 64 | Major page section |
-| `space-20` | 80 | Hero spacing |
-| `space-24` | 96 | Maximum vertical separation |
+| `blue` | Blue | `#4c9bff` |
+| `violet` | Violet | `#9d8df5` |
+| `teal` | Teal | `#2fd0b5` |
+| `amber` | Amber *(default)* | `#f2b54a` |
 
-Never use arbitrary spacing such as 3px or 7px. Borders do not count toward spacing.
+### 2.3 Base `shadcn` Tokens (`globals.css`)
 
-### 2.4 Radii
+Defined on `:root` and `.dark` for root `body` defaults (`/` redirects to `/dashboard` when signed in or `/sign-in` when signed out; `AuthScreen` on `/sign-in` uses `--ad-*` tokens with `ACCENTS.amber.ui`, `--radius: 0.625rem`, and a theme toggle):
 
-| Token | Value | Use |
+| Token | Role | Light (`:root`) | Dark (`.dark`) |
+|---|---|---|---|
+| `--background` | Page background | `oklch(1 0 0)` | `oklch(0.141 0.005 285.823)` |
+| `--foreground` | Primary text | `oklch(0.141 0.005 285.823)` | `oklch(0.985 0 0)` |
+| `--card` | Auth card surface | `oklch(1 0 0)` | `oklch(0.21 0.006 285.885)` |
+| `--primary` | Primary CTA | `oklch(0.555 0.163 48.998)` | `oklch(0.473 0.137 46.201)` |
+| `--primary-foreground` | Text on primary | `oklch(0.987 0.022 95.277)` | `oklch(0.987 0.022 95.277)` |
+| `--muted` / `--secondary` | Subtle fills | `oklch(0.967 0.001 286.375)` | `oklch(0.274 0.006 286.033)` |
+| `--muted-foreground` | Muted text | `oklch(0.552 0.016 285.938)` | `oklch(0.705 0.015 286.067)` |
+| `--destructive` | Form errors | `oklch(0.577 0.245 27.325)` | `oklch(0.704 0.191 22.216)` |
+| `--border` / `--input` | 1px edges | `oklch(0.92 0.004 286.32)` | `oklch(1 0 0 / 10%)` / `15%` |
+| `--ring` | Focus ring base | `oklch(0.705 0.015 286.067)` | `oklch(0.552 0.016 285.938)` |
+
+### 2.4 Typography
+
+Loaded in `apps/web/src/app/layout.tsx`:
+
+| Variable | Font | Usage |
 |---|---|---|
-| `radius-none` | 0 | Default for cards, buttons, inputs, modals, menus |
-| `radius-sm` | 0 | Nested square elements |
-| `radius-md` | 0 | Controls |
-| `radius-lg` | 0 | Cards, panels |
-| `radius-xl` | 0 | Large surfaces |
-| `radius-full` | 9999px | Circular icon buttons, avatars, status dots, toggle knobs only |
+| `--font-geist-sans` (`--font-sans`) | `Geist` | Dashboard shell (`font-sans antialiased`) |
+| `--font-heading` | `Geist Mono` | `CardTitle` in shadcn `Card` |
+| `--font-mono` | `JetBrains Mono` | `<html>` default, API keys, `<code>` blocks |
 
-**Rule:** square corners are the signature. Do not introduce 4px, 8px, 12px, or 16px corners. Do not use pills for standard buttons, tabs, or cards.
+**Implemented dashboard type scale:**
 
-### 2.5 Elevation
+| Role | Size | Weight | Tracking / Notes |
+|---|---|---|---|
+| Page title (`h1`) | `22px` | `600` | `-0.02em` tracking |
+| KPI metric value | `22px` | `600` | `-0.02em`, `tabular-nums`, `NumberAnimation` |
+| Details pool value | `18px` | `600` | `tabular-nums`, `NumberAnimation` |
+| Details game heading (`h2`) | `17px` | `600` | — |
+| Game group heading | `15px` | `600` | — |
+| Card section title (`h2`) | `14px` | `600` | — |
+| Header breadcrumb / row title | `13.5px` | `500` | — |
+| Nav item, body, search input | `13px` | `400`–`500` | — |
+| Segmented, setting desc, badges | `12px`–`12.5px` | `400`–`500` | — |
+| Status pill, timestamps, meta | `11px`–`11.5px` | `400`–`500` | — |
 
-Borders first; shadows only for layers that float.
+### 2.5 Spacing, Radii & Elevation
 
-| Token | Value | Use |
-|---|---|---|
-| `elevation-0` | none | Page, cards, inputs, standard buttons |
-| `elevation-1` | `0 0 0 1px color-mix(in oklch, var(--foreground) 10%, transparent)` | Card edge, grouped surface |
-| `elevation-2` | `0 1px 3px rgb(0 0 0 / 0.10), 0 1px 2px -1px rgb(0 0 0 / 0.10)` | Sticky header, floating icon control |
-| `elevation-3` | `0 12px 32px rgb(0 0 0 / 0.16), 0 2px 8px rgb(0 0 0 / 0.08)` | Popover, dropdown, toast |
-| `elevation-4` | `0 24px 64px rgb(0 0 0 / 0.24)` | Modal, drawer |
-
-- Cards use a 1px ring or border, not a shadow.
-- Never rely on a shadow alone to separate two surfaces.
-- In dark mode, keep the same geometry and raise shadow alpha by roughly 50%.
-- Modal and toast shadows may pair with `--overlay`; cards may not.
-
-### 2.6 Borders and separators
-
-| Token | Width | Use |
-|---|---|---|
-| `--border` | 1px | Cards, dividers, table rules, toolbar edges |
-| `--input` | 1px | Field borders |
-| `--focus` | 2px | Focus outline only |
-| `--primary-text` | 2px | Selected/active marker only |
-
-- Default to 1px. Use 2px only for focus and selection markers.
-- Never double a border with an edge shadow or a second border on the same edge.
-- Separators span the container or inset by 16px; never use a separator as a section heading.
-- Tables use horizontal rules only. No vertical grid lines.
-- Dashed borders are reserved for drop targets; do not use them for disabled or empty states.
-
-### 2.7 Breakpoints
-
-| Token | Min width | Layout behavior |
-|---|---|---|
-| base | 0 | Single column; 16px page gutter |
-| `sm` | 640px | 24px gutter; small two-column groups |
-| `md` | 768px | Forms may use two columns; tables may scroll |
-| `lg` | 1024px | Persistent sidebar; multi-column dashboards |
-| `xl` | 1280px | Full content shell |
-| `2xl` | 1536px | Wider gutters; content stays capped |
-
-- Build mobile-first. Test at 320px, 768px, 1024px, and 1440px.
-- Content shell max width: 1280px. Reading column: 720px. Form column: 384–480px. Modal widths: 480 / 640 / 800px.
-- Page gutters: 16px base, 24px `sm`, 32px `lg`, 48px `2xl`.
-- 12-column grid with 16px mobile and 24px desktop gaps.
-- Vertical rhythm: 32px between mobile sections, 48px desktop; 16px between form fields; 8px between label and control; 6px between control and helper/error.
+- **Spacing:** Built around Tailwind's `4px` base scale plus tuned dashboard offsets (`50px` top header, `58px`/`210px` sidebar, `328px` details panel, `22px` page vertical gap, `18px` horizontal card padding, `14px` section grid gap, `12px` KPI/market grid gap).
+- **Radii:**
+  - Auth/root (`:root`): `--radius: 0`.
+  - Dashboard scope (`Dashboard`): `--radius: 0.625rem`, `--radius-sm: 6px`, `--radius-md: 8px`, `--radius-lg: 10px`, `--radius-xl: 12px`.
+  - Applied corners: `16px` (`rounded-2xl` floating shell), `12px` (`rounded-xl` cards & market lists), `10px` (`rounded-[10px]` search & details inner cards), `9px` (`rounded-[9px]` nav items & segmented track), `8px` (`rounded-lg` icon/outline/primary buttons & rank badges), `6px` (`rounded-[6px]` brand mark, segmented thumb, code chips), `5px` (`rounded-[5px]` tags), `9999px` (`rounded-full` status pills, outcome bars, switches, avatars, accent swatches).
+- **Elevation:**
+  - Standard cards & panels: flat `1px` `--ad-border` borders (no drop shadows).
+  - Active nav/segmented thumb: `0 1px 2px rgb(0 0 0 / 0.05–0.06)`.
+  - Overlay `MarketDetails` drawer (`<=1180px`): `-12px 0 36px rgb(0 0 0 / 0.18)` + `bg-black/35` scrim.
+  - Floating shell variant: `0 24px 60px rgb(0 0 0 / 0.14)`.
 
 ---
 
-## 3. Typography rules
+## 3. Layout Shell & Breakpoints
 
-- Body and interface text: Geist Sans. Headings: Geist Mono. Numeric data: JetBrains Mono. Do not set body copy in mono.
-- Line height: 1.05–1.15 for display, 1.2–1.3 for headings, 1.5–1.6 for body, 1.4 for UI labels.
-- Headings should wrap at 2–3 lines maximum. Use balanced wrapping for short headings.
-- Labels wrap at 1–2 lines. Do not truncate field labels; truncate only metadata with a tooltip or full-text access.
-- Links use `--primary-text`, no underline by default, underline on hover and focus. Do not rely on color alone; include context or an icon when needed.
-- Do not use letter-spacing except the `overline` style.
-- Keep paragraph spacing at 16px. Do not use `<br>` for layout.
-- Avoid long numeric strings in proportional text. Use `data` for amounts, prices, percentages, timestamps, and identifiers.
-- At 200% zoom, text must remain readable and controls must not clip.
+`Dashboard` (`variant="fill"` on `/dashboard`, wrapped in `h-dvh`) uses a single CSS Grid with a `ResizeObserver`-measured container width:
 
----
-
-## 4. Layout rules
-
-- **Grid:** 12 columns; content may span 3, 4, 6, 8, or 12. Do not create ad hoc column counts.
-- **Max widths:** shell 1280px; reading content 720px; forms 384–480px; cards and panels fill their grid cell.
-- **Page margins:** use the gutter scale in §2.6. Content never touches the viewport edge.
-- **Vertical rhythm:** use the spacing scale only. A page section starts with 32px mobile / 48px desktop separation. Card grids use 16px mobile / 24px desktop gaps.
-- **Page header:** title, optional one-line description, and actions on one row at `md` and above. Stack actions below the title on mobile.
-- **Sticky elements:** only top bars and table headers may stick. Sticky elements need a solid surface and a 1px bottom border.
-- **Mobile stacking:** multi-column layouts become one column below `md`; sidebars become a drawer or bottom navigation below `lg`; wide tables scroll horizontally or become stacked rows below `md`. Never hide a required action or value.
-- **Forms:** single column by default. Two columns only at `md`+ and only for logically paired fields. Primary submit aligns left on mobile and right on desktop.
-- **Reading order:** DOM order must match visual order. Do not use CSS order to rearrange content.
-- **First viewport:** keep the page purpose, primary value, and primary action visible without scrolling when practical.
-- **Overflow:** no horizontal page scroll at 320px. Use internal scroll for tables and code blocks.
-
----
-
-## 5. Component rules
-
-### 5.1 Shared interaction states
-
-Every interactive component uses this state model, plus component-specific notes below.
-
-| State | Visual rule | Behavior |
-|---|---|---|
-| Default | Token colors, 1px border where applicable | Ready |
-| Hover | Darken/lighten surface by one step; no size change | Pointer only; never the sole cue |
-| Focus-visible | 2px `--focus` outline + 2px offset; 3:1 minimum against adjacent colors | Always visible; never removed |
-| Active / pressed | Darken one more step; optional 1px downward translate | Release returns to hover/default |
-| Disabled | 50% opacity, muted surface, `cursor: not-allowed` | Not focusable; no hover response |
-| Loading | Preserve size; spinner + progress label; `aria-busy="true"` | Block repeat submission; keep content |
-| Error / invalid | Danger border + danger ring + text/icon message | Announce; keep user input; explain recovery |
-| Selected / current | Primary or muted selected surface + 2px marker | Expose `aria-selected` / `aria-current` |
-
-- Do not use opacity below 50% for disabled controls. Disabled text must remain readable.
-- Do not use disabled controls to avoid validation. Prefer explaining what is missing.
-- Loading is not disabled: it must still communicate progress. Use `aria-busy` and an accessible label.
-- Focus rings must not be clipped by `overflow: hidden`. Add inset space when needed.
-
-### 5.2 Buttons
-
-**Variants**
-
-| Variant | Use | Default | Hover | Active |
-|---|---|---|---|---|
-| `primary` | One main action per view | `--primary` bg, `--primary-foreground` text | Primary mixed 10% toward foreground | Mixed 16% toward foreground |
-| `secondary` | Neutral action beside primary | `--secondary` bg, `--secondary-foreground` | Secondary + foreground 5% | Secondary + foreground 10% |
-| `outline` | Secondary/OAuth/tertiary action | Transparent, 1px `--border` | `--muted` bg | `--muted` bg + darker border |
-| `ghost` | Toolbar, icon, low-emphasis action | Transparent | `--muted` bg | `--muted` bg + foreground text |
-| `destructive` | Destructive action | `--destructive` bg, `--destructive-foreground` text | Danger mixed 8% toward foreground | Danger mixed 14% toward foreground |
-| `link` | Inline navigation | `--primary-text`, no underline | Underline | Underline + darker/lighter text |
-
-**Sizes**
-
-| Size | Height | Horizontal padding | Text | Icon | Use |
+| Breakpoint | Mode | Grid columns | Sidebar (`<nav>`) | Market Details (`<aside>`) | Grids |
 |---|---|---|---|---|---|
-| `xs` | 24px | 8px | 12px | 12px | Dense icon actions only |
-| `sm` | 28px | 10px | 13px | 14px | Dense toolbars |
-| `md` | 32px | 10px | 14px | 16px | Default |
-| `lg` | 36px | 12px | 14px | 16px | Comfortable desktop |
-| `xl` | 40px | 16px | 14px | 16px | Form-first flows, primary CTA |
-| `icon-*` | 24 / 28 / 32 / 36px square | — | — | 12 / 14 / 16 / 16px | Icon-only |
-
-**Button rules**
-- One `primary` per view or section. Use `outline` for OAuth and secondary paths.
-- Labels are verb-first and specific: “Save changes”, “Create project”, “Delete market”. No “Submit”, “OK”, “Yes”, or “Click here”.
-- Destructive buttons repeat the action: “Delete market”, not “Confirm”.
-- Icon-only buttons need an `aria-label` and a tooltip. Decorative icons are `aria-hidden`.
-- Loading: keep the label and width, add a 16px spinner, and use `aria-busy`. Do not swap copy to “Please wait…”.
-- Error: buttons do not get an error color. Keep the error in the affected field or form summary; return the button to its default state after failure.
-- Selected toggle: use the secondary surface with a `--primary-text` icon or indicator and `aria-pressed`.
-- Disabled is reserved for temporarily unavailable actions; explain why nearby.
-- Never place two primary buttons side by side. Never reduce focus visibility to fit a container.
-- On coarse pointers, every button gets a minimum 44×44px hit area, even when visually smaller.
-
-### 5.3 Inputs
-
-**Variants**
-
-| Variant | Use | Notes |
-|---|---|---|
-| Text | Names, emails, short values | Single line; `autocomplete` required |
-| Password | Secrets | Provide a show/hide control with an accessible label |
-| Search | Filtering | Leading search icon; optional clear action |
-| Textarea | Long text | Minimum 96px height; vertical resize only |
-| Select | Fixed options | Same shell as text input; chevron suffix |
-| Checkbox / radio | Multiple / single choice | 16px control, 44px hit area, square mark for checkbox |
-| Switch | Immediate on/off setting | Use only for instant settings, not form submission |
-
-**Sizes**
-
-| Size | Height | Padding | Text | Use |
-|---|---|---|---|---|
-| `sm` | 28px | 10px | 13px | Dense table/toolbar |
-| `md` | 32px | 10px | 14px desktop / 16px mobile | Default |
-| `lg` | 40px | 12px | 14px desktop / 16px mobile | Forms and onboarding |
-
-**States**
-
-| State | Rule |
-|---|---|
-| Default | 1px `--input` border, transparent or surface background |
-| Hover | Border shifts toward foreground at 30% |
-| Focus | Border `--focus` + 2px focus ring; do not move the field |
-| Active | Same as focus; no transform |
-| Filled | No color change; value remains foreground |
-| Disabled | `--input` 50% fill, 50% opacity, no pointer events |
-| Read-only | Muted surface, normal text, selectable, no focus ring |
-| Loading | Spinner suffix; `aria-busy`; keep the value visible |
-| Error | Danger border + danger ring; error text and icon below |
-| Selected | Checkbox/radio use primary fill + check mark; never color alone |
-
-**Input rules**
-- Label above the field, always visible. Placeholder is an example, never the label.
-- Required fields: mark optional fields `(optional)`; do not add asterisks to every required field.
-- Input text is 16px on mobile to prevent zoom, 14px from `md` up.
-- Error text replaces helper text; do not stack both.
-- Preserve entered values after validation or server failure.
-- Use `autocomplete` and the correct `type`/`inputmode` on every field.
-- Do not validate while the user is typing before the first blur.
-- On coarse pointers, inputs and controls are 44px tall or have a 44px hit area.
-
-### 5.4 Labels, helper text, error text
-
-| Element | Style | Placement | Rules |
-|---|---|---|---|
-| Label | `label`, 14/20, 500 | Above control, 8px gap | Always visible; `for`/`id` association |
-| Helper | `body-sm`, muted | Below control, 6px gap | One or two short lines; max 60ch |
-| Field error | `body-sm`, danger, icon | Below control, replaces helper | State the fix; one error per field |
-| Form error | `body-sm`, danger, icon | Top of form, above fields | `role="alert"`; summarize and link to fields |
-| Success | `body-sm`, success, check icon | Near the action or summary | `role="status"`; specific and persistent |
-| Character count | `caption`, muted | Below control, right-aligned | Turns danger only when over limit |
-
-- Do not prefix errors with “Error:”. The icon, color, and live region convey it.
-- Error text must be programmatically associated via `aria-describedby` and `aria-invalid`.
-- Do not place error text above the control or inside the placeholder.
-- Keep errors to one sentence plus a recovery instruction.
-
-### 5.5 Cards
-
-**Variants**
-
-| Variant | Use | Surface |
-|---|---|---|
-| Default | Standard content panel | `--card`, 1px ring, 16px padding |
-| Compact | Dense lists, side panels | `--card`, 12px padding, `h5` title |
-| Interactive | Whole card is a link | Default + hover/focus states |
-| Selected | Chosen item in a set | 2px `--primary-text` ring, no fill change |
-| Status | Carries an error/warning summary | Default + status icon and text |
-
-**States**
-
-| State | Rule |
-|---|---|
-| Default | Square, 1px `foreground/10` ring, no shadow |
-| Hover | Only for interactive cards: border darkens, surface lifts to `--muted` at 30% |
-| Focus | `focus-within` gets the standard 2px focus ring |
-| Active | 1px press only on the card’s primary link, not the whole surface |
-| Disabled | 50% opacity; no hover; remove interactive affordances |
-| Loading | Skeleton blocks matching final content dimensions |
-| Error | Danger 1px border + icon/label; do not rely on color |
-| Selected | 2px `--primary-text` ring + `aria-selected` |
-
-**Card rules**
-- Card title `h5`; description `body-sm` muted; body `body-sm` or `body`.
-- 16px internal spacing; 12px for compact. Footer separated by 1px border.
-- No card shadows and no rounded corners. Separation comes from rings and spacing.
-- Interactive cards must not swallow nested buttons. Use a title link with a stretched hit area, or separate actions.
-- Never nest a card inside a card more than one level.
-
-### 5.6 Modals
-
-**Variants and sizes**
-
-| Variant | Width | Use |
-|---|---|---|
-| Dialog | 480px | Short form or confirmation |
-| Standard | 640px | Multi-field form or detail |
-| Wide | 800px | Complex configuration |
-| Destructive | 480px | Irreversible confirmation |
-| Mobile | 100% width, full-height sheet | Below `sm` |
-
-**Anatomy:** title (`h4`), optional description, body, footer with secondary then primary. Close control top-right. Footer actions right-aligned on desktop; stacked full-width on mobile.
-
-**States**
-
-| State | Rule |
-|---|---|
-| Default | `--overlay` scrim; `elevation-4`; square corners |
-| Hover | Only controls inside the modal respond |
-| Focus | Focus trapped inside; initial focus on title or first control |
-| Active | Controls follow shared states; no drag gestures |
-| Disabled | Disabled controls only; modal remains dismissible unless submitting |
-| Loading | Keep shell and title; spinner in the primary action; block dismissal |
-| Error | Inline summary at top of body; retain all input |
-| Closed | Return focus to the trigger |
-
-**Rules**
-- Use modals for focused decisions, not primary navigation.
-- Escape and overlay click close the modal unless a destructive request is in progress.
-- One modal at a time. No nested modals.
-- Maximum height: `85vh`; body scrolls internally, header/footer stay fixed.
-- Destructive confirmation names the object and consequence; the destructive button repeats the verb.
-
-### 5.7 Toasts
-
-| Variant | Use | Icon / accent |
-|---|---|---|
-| Success | Background confirmation | Check, success color |
-| Error | Failed async action | Alert, danger color |
-| Info | Neutral update | Info, foreground |
-
-**States:** entering (fade + 4px rise), visible, paused (hover/focus), exiting (fade). Max 3 visible; stack newest at the top. Desktop: top-right. Mobile: bottom, above the safe area.
-
-**Rules**
-- Auto-dismiss success/info after 5s; keep errors until dismissed.
-- Pause the timer on hover or keyboard focus.
-- One action maximum: “Retry”, “View”, or “Undo”.
-- `role="status"` for success/info; `role="alert"` for errors.
-- Never use a toast as the only place for a field error. Never toast every save.
-
-### 5.8 Empty states
-
-| Type | Content | Action |
-|---|---|---|
-| First use | What this area is for, one sentence | One primary “Create…” action |
-| No results | What was searched, one sentence | “Clear filters” or adjust query |
-| Error | What failed, one sentence | “Retry” |
-| Permission | Why access is unavailable | “Request access” or “Back” |
-
-- Centered, max width 480px. Icon 24–32px, muted. Title `h5`. Body `body-sm` muted, max 45ch.
-- One primary action; optional secondary link. No decorative illustrations.
-- Loading uses skeletons that match the eventual content, not a centered spinner.
-
-### 5.9 Navigation
-
-| Element | Size / style | Rules |
-|---|---|---|
-| Top bar | 56px mobile, 64px desktop | Solid surface, 1px bottom border |
-| Sidebar | 240px expanded, 64px collapsed | Persistent at `lg`+; drawer below |
-| Nav item | 36px mobile, 40px desktop | 14px label, 16px icon, 8px gap |
-| Section label | `overline` muted | Uppercase, 12px, 0.08em tracking |
-| Breadcrumb | `body-sm`; current page foreground | Separator `/`; no truncation of current page |
-| Tabs | 32px track; 14px labels | Active tab uses surface + 1px edge, no shadow |
-
-**States**
-
-| State | Rule |
-|---|---|
-| Default | Muted text; transparent surface |
-| Hover | Muted surface, foreground text |
-| Focus | Standard 2px focus ring, inset if clipped |
-| Active | Muted surface + foreground text + 2px `--primary-text` marker (left or bottom) |
-| Disabled | 50% opacity; no pointer; explain via tooltip if needed |
-| Loading | Skeleton items preserve final width and height |
-| Error | Do not color entire nav items red; show a status dot + label |
-| Selected | `aria-current="page"` on exactly one item |
-
-- Order navigation by frequency, then settings/account last. No more than 7 primary items.
-- Sidebar collapse preserves icons and accessible names. Do not hide labels without tooltips.
-- Mobile: bottom navigation for 3–5 top-level destinations; drawer for the rest.
-- Keyboard order follows visual order. Skip link is the first focusable element.
-- Do not auto-collapse or reorder navigation based on user behavior.
-
-### 5.10 Icons
-
-- Use Tabler icons only. Sizes: 12, 14, 16, 20, 24px. Match the adjacent text size; default 16px.
-- Use `currentColor`; never hard-code icon colors.
-- Decorative icons are `aria-hidden="true"`. Icon-only controls require a visible tooltip and an accessible name.
-- Do not use filled icons for standard interface actions; reserve filled marks for selected states or status.
-- No emoji as interface icons. No custom illustrative icon sets.
+| `> 1180px` | Desktop | `[58px\|210px] minmax(0,1fr) [0px\|328px]` | Collapsible rail (`58px` ↔ `210px`) | Docked right panel (`328px`) | KPIs 4 cols; Overview 2 cols (`1.4fr / 1fr`, viewport-fitted); Markets 2 cols |
+| `<= 1180px` (`OVERLAY_WIDTH`) | Overlay | `[58px\|210px] minmax(0,1fr)` | Collapsible rail (`58px` ↔ `210px`) | Fixed right overlay (`min(328px, 92vw)`, `z-30`) + scrim (`z-25`) | KPIs 2 cols; Overview 1 col; Markets 2 cols |
+| `<= 760px` (`COMPACT_WIDTH`) | Compact mobile | `minmax(0,1fr)` | Fixed left slide-out drawer (`210px`, `z-35`, `inert` when closed) + scrim | Fixed right overlay | KPIs 1 col; Overview 1 col; Markets 1 col; content padding `16px` / `18px` |
 
 ---
 
-## 6. Forms and feedback
+## 4. Navigation & Page Architecture
 
-### 6.1 Validation timing
+### 4.1 Primary Navigation (`NAV`)
 
-| Moment | Behavior |
-|---|---|
-| Initial render | No errors. Mark optional fields; do not pre-validate empty fields. |
-| First blur | Validate the field. Show one error if invalid. |
-| Input after error | Revalidate on input; clear the error as soon as it becomes valid. |
-| Before first blur | Do not show errors while typing. |
-| Submit | Validate all fields. Focus the first invalid field and show a summary if more than one. |
-| Server response | Map field errors to fields; show non-field errors at the top of the form. |
-| Retry | Keep all input; clear only the previous error state. |
+Individual App Router routes sharing `(dashboard)/layout.tsx` (server auth guard + persistent `Dashboard` shell) via `next/link`:
 
-### 6.2 Error placement
+1. **Overview** (`/dashboard`, `HomeIcon`)
+2. **Markets** (`/markets`, `LayersIcon`)
+3. **Leaderboard** (`/leaderboard`, `TrophyIcon`)
+4. **API Keys** (`/api-key`, `KeyIcon`)
+5. **Settings** (`/settings`, `SettingsIcon`)
 
-- Field error below the field, 6px gap, associated with `aria-describedby`.
-- Form-level summary at the top of the form, above the first field, with links to invalid fields.
-- Global async errors (network, permission) at the top of the form or the affected region.
-- One message per problem. Do not duplicate the same error at field and form level.
-- Keep focus in the form; do not move it to the summary unless the summary is the only error location.
+Sidebar footer renders the user avatar (`UserAvatar` via `novatars`), name, and email, linking to `/settings`.
 
-### 6.3 Success confirmation
+### 4.2 Page Specifications
 
-- Persistent, specific confirmation near the action: “Changes saved.” / “Project created.”
-- Use a toast only for background or non-blocking work.
-- Use `role="status"` and a check icon. Do not rely on green alone.
-- Do not auto-dismiss a confirmation that contains a next-step action.
-- Never show “Success!” without saying what succeeded.
-
-### 6.4 Loading behavior
-
-- Disable the submit control immediately; keep its width and label, add a spinner, and set `aria-busy`.
-- Lock the submitting form scope (fields, tabs, alternate submit paths). Do not lock the whole page.
-- Show a spinner after 150ms if the operation is still pending; keep it visible for at least 300ms to avoid flicker.
-- Use skeletons for content loading; reserve spinners for actions.
-- Optimistic updates are allowed only when reversible. Provide rollback and an error message.
-- Never replace the entire form with a loader. Preserve context and values.
-- On completion, restore focus to a sensible place and announce the result.
+- **Overview (`/dashboard`, `OverviewView`):**
+  - Top header with `"Overview"`, animated range caption, and `24h` / `7d` / `30d` `Segmented` control.
+  - 4-column `KpiCard` row (`Total pool`, `Active markets`, `Open games`, `Avg pool`) with `NumberAnimation` (`Digits`), trend delta pill, and animated SVG `Sparkline`.
+  - Remaining desktop viewport (`min-[1181px]:min-h-0 min-[1181px]:flex-1`) houses a 2-column split:
+    - **Left (`1.4fr`):** `Open games & market pools` card with `"View all →"` link to `/markets` and an internal `overflow-y-auto` list of `MarketRow` entries so the page does not scroll off-screen on desktop.
+    - **Right (`1fr`):** `Top traders` card sorted by current cash descending, showing rank badge, trader name, and current total cash (`formatCurrency(t.cash)`).
+- **Markets (`/markets`, `MarketsView`):**
+  - Sport filter `Segmented` (`All`, `Football`, `Basketball`, `Baseball`) + search input (`aria-label`).
+  - Game sections with 2-column market cards displaying market name, `StatusPill`, outcome labels, `OutcomeBar` with percentage split, total pool, and `"Details"` button (`aria-pressed`).
+- **Leaderboard (`/leaderboard`, `LeaderboardView`):**
+  - Ranked list (`RankedRow`) showing rank, trader name + role, total volume (`Digits`), share bar, `+$PnL` badge, and win rate / trade count.
+- **API Keys (`/api-key`, `ApiKeyView`):**
+  - Header action + empty-state `"Create API key"` button.
+  - After creation: displays the generated key chip with `"Copy key"` button and a `"Ping status"` card showing the target `curl` snippet, `"Waiting for ping…"` status pill (`role="status"`, `aria-live="polite"`), and a `"Simulate ping"` test control that transitions to `"Ping received"` with timestamp.
+- **Settings (`/settings`, `SettingsView`):**
+  - **Appearance card:** 4-swatch accent picker (`role="radiogroup"` with roving `tabIndex` and arrow-key navigation) and Dark mode `Switch`.
+  - **Account card:** `UserAvatar` (`40px`), name, email, and `"Sign out"` button (`authClient.signOut()`).
 
 ---
 
-## 7. Accessibility
+## 5. Shared Components & Motion
 
-| Requirement | Rule |
-|---|---|
-| Text contrast | 4.5:1 minimum for normal text; 3:1 for large text (18px+ / 14px bold+) |
-| UI contrast | 3:1 for borders, icons, focus indicators, and meaningful graphics |
-| Focus visibility | 2px `--focus` outline + 2px offset; visible on every surface and theme |
-| Touch targets | 44×44px minimum; 24×24px absolute floor for dense pointer-only controls |
-| Target spacing | At least 8px between adjacent targets |
-| Keyboard order | Follows DOM/visual order; no positive `tabindex` |
-| Keyboard support | Enter/Space activate; arrows navigate tabs, menus, and radio groups; Escape closes overlays |
-| Modal focus | Trap focus; return focus to the trigger on close |
-| Skip link | First focusable element; jumps to main content |
-| Semantics | Native elements first; landmarks, headings, labels, and lists |
-| Forms | Visible labels; `autocomplete`; `aria-invalid`; `aria-describedby`; announced errors |
-| Color independence | Every status has text, icon, or pattern |
-| Reduced motion | Honor `prefers-reduced-motion`; remove transforms and non-essential animation |
-| Zoom / reflow | Usable at 200% zoom and 320px width without loss of content or function |
-| Language | Set `lang`; mark language changes |
-| Images | Meaningful `alt`; decorative images empty `alt` |
+### 5.1 Core Components
 
-**Known token issues:** `--ring` is `#9f9fa9` in light mode (2.62:1) and is used at 50% opacity; it does not meet the 3:1 focus requirement. Use `--focus` at full opacity. `--primary` is only 2.81:1 against the dark canvas; use `--primary-text` for text and non-text indicators in dark mode.
+- **`MarketDetails` (`details.tsx`):** Right inspector showing sport/market metadata, `StatusPill`, total pool `Digits` + `Sparkline`, animated Outcome A/B progress bars, `Participants` / `Sport` / `Pool status` summary `<dl>`, market summary, AI reply card, and `"Ask …"` question form. Closes on `Escape`, scrim click, or hide button (returning focus to header toggle).
+- **`NumberAnimation` & `Digits` (`number-animation.tsx`, `ui.tsx`):** `motion/react`-driven character-by-character slot-reel spin animation with velocity blur and `useReducedMotion()` support (`prefers-reduced-motion`).
+- **`Sparkline` (`ui.tsx`):** Quadratic Bezier SVG curve with vertical area gradient fade-in and `stroke-dashoffset` line draw.
+- **`Segmented` & `Switch` (`ui.tsx`):** Accessible WAI-ARIA `radiogroup` (sliding thumb + arrow keys) and `switch` (`aria-checked`, `aria-labelledby`, `aria-describedby`).
+- **`StatusPill`, `OutcomeBar`, `RankedRow`, `MarketRow` (`market-widgets.tsx`) & `UserAvatar` (`ui.tsx`):** Shared domain primitives across Overview, Markets, Leaderboard, and Details.
+- **Icons (`icons.tsx` + `@tabler/icons-react`):** Custom `1.7` stroke-width `24x24` `currentColor` icons in `dashboard/icons.tsx` (`aria-hidden="true"`), and `IconBrandGithub` on `AuthScreen`.
 
----
+### 5.2 Keyframes & Easing (`globals.css`)
 
-## 8. Motion
-
-| Token | Duration | Easing | Use |
-|---|---|---|---|
-| `motion-fast` | 150ms | `cubic-bezier(0.4, 0, 0.2, 1)` | Hover, color, border, press |
-| `motion-base` | 200ms | `cubic-bezier(0, 0, 0.2, 1)` | Tabs, popovers, toasts in |
-| `motion-slow` | 300ms | `cubic-bezier(0, 0, 0.2, 1)` | Modals, drawers |
-| `motion-exit` | 120ms | `cubic-bezier(0.4, 0, 1, 1)` | Dismissals, overlays out |
-| `motion-theme` | 350ms | `cubic-bezier(0.4, 0, 0.2, 1)` | Theme crossfade |
-| `motion-spin` | 800ms | `linear` | Indeterminate spinner |
-| `motion-skeleton` | 1600ms | `ease-in-out` | Skeleton pulse |
-
-**Allowed to animate:** opacity, transform, color, background-color, border-color, box-shadow, clip-path.
-
-**Not allowed:** width/height, top/left, blur filters, parallax, autoplay, bouncing, looping beyond loading indicators, or animated data updates.
-
-- Press feedback is a maximum 1px downward translate; remove it under reduced motion.
-- Do not animate page transitions or stagger content on load.
-- Spinners and skeletons are the only infinite animations. Under reduced motion, use a static skeleton or a simple opacity fade.
-- Theme changes may crossfade for 350ms; all other motion stops if reduced motion is requested.
-- Motion must never be the only signal that an action succeeded or failed.
-
----
-
-## 9. Content and voice
-
-| Context | Rule | Example |
-|---|---|---|
-| Tone | Calm, direct, technical; no hype, no jokes, no emoji | “Changes saved.” |
-| Capitalization | Sentence case for headings, labels, buttons, messages | “Account settings”, not “Account Settings” |
-| Proper nouns | Preserve product and brand casing | “ATP”, “GitHub” |
-| Buttons | Verb + object; 1–3 words; no terminal punctuation | “Save changes”, “Create project” |
-| Primary action | Name the outcome, not the mechanism | “Publish market”, not “Submit” |
-| Loading | Progressive verb + ellipsis | “Saving…”, “Loading markets…” |
-| Errors | What happened + what to do; 1–2 sentences; no codes or blame | “Couldn't save changes. Check your connection and try again.” |
-| Error codes | Secondary reference only, after the human message | “Reference: AUTH-402” |
-| Success | Specific, past tense | “Project created.” |
-| Empty state | State + next step | “No markets yet. Create one to get started.” |
-| Confirmation | Question + consequence; destructive button repeats verb | “Delete this market? This can't be undone.” |
-| Numbers | Locale-aware; tabular in tables; one consistent unit system | `1,240.50` |
-| Dates / times | Locale-aware; relative under 24h; absolute with timezone when needed | “2 hours ago” / “12 Dec 2026, 14:30 UTC” |
-| Punctuation | Typographic apostrophes and one-character ellipsis; no exclamation marks | “You're signed in.” |
-
-**Voice rules**
-- Address the user as “you”. Use active voice and present tense.
-- Use “sign in”, “sign up”, and “sign out” consistently. Do not mix with “log in” or “register”.
-- Do not expose provider error messages or status codes in primary copy.
-- Do not say “Oops”, “Whoops”, “Something went wrong”, or “Invalid input” without a recovery step.
-- Do not use “Please wait...” as a loading label; use the action in progress.
-- Do not use all caps for emphasis. Use weight or a callout instead.
-- Keep one idea per sentence. Prefer short, concrete nouns and verbs.
-
----
-
-## 10. Do and don't
-
-| Do | Don't |
-|---|---|
-| Use one primary button per view | Place multiple orange buttons side by side |
-| Use sentence case everywhere | Title Case every heading and button |
-| Keep labels visible above inputs | Use placeholders as labels |
-| Say what failed and how to fix it | Show “Something went wrong” or raw provider text |
-| Preserve input after an error | Clear the form on validation failure |
-| Use a 2px focus ring with offset | Remove outlines or rely on a 2.6:1 ring |
-| Give every control a 44px touch target | Ship 32px icon-only tap targets |
-| Keep square corners and 1px rules | Mix pills, 12px radii, and card shadows |
-| Use mono for figures, not paragraphs | Set body copy in JetBrains Mono |
-| Confirm saves inline and specifically | Toast every save or say “Success!” |
-| Use a clear empty state with one action | Use a decorative illustration with no next step |
-| Show a spinner and keep the action label | Swap the label to “Please wait...” |
-
----
-
-## 11. Open decisions
-
-| # | Conflict in the current auth page | Chosen rule for now |
-|---|---|---|
-| 1 | Body is globally JetBrains Mono; Geist Sans is loaded but unused; card titles use Geist Mono. | Geist Sans for UI/body, Geist Mono for headings, JetBrains Mono for numeric/data only. Confirm the heading face before building more pages. |
-| 2 | `--radius: 0` (square) but the theme toggle is `rounded-full` with `shadow-sm`; active tabs also use `shadow-sm`. | Square corners are the system default. Shadows are reserved for floating layers; `radius-full` only for circular affordances. |
-| 3 | Focus uses `--ring` `#9f9fa9` at 50% opacity, 3px: 2.62:1 in light mode. | Use a 2px full-opacity `--focus` outline with 2px offset. Replace the focus token before shipping. |
-| 4 | Auth inputs and buttons are 32px tall, below the 44px touch target. | 32px is the dense desktop default; form-first flows use 40px; all coarse-pointer targets expand to 44px. |
-| 5 | Dark tokens exist, but the theme provider/toggle are not mounted on the auth screen; it renders light-only. A separate unmerged design note also proposes a dark `#FF4D24` direction. | Keep the auth-derived `#bb4d00` tokens and support both themes with system default. Confirm brand direction and wire dark mode. |
-| 6 | Validation is native and submit-only; server errors are form-level only, with raw provider messages and codes in parentheses. | Validate on blur, revalidate on input, show field errors plus a summary; hide codes from primary copy. |
-| 7 | Success is muted helper text with no icon or success token. | Add `--success` and a check icon; announce with `role="status"`. Confirm the added color. |
-| 8 | Loading swaps the button label to “Please wait...”, disables fields and GitHub, but leaves tabs enabled. | Keep the action label, add a spinner, and lock the entire form scope, including tabs and alternate submit paths. |
-| 9 | “Github” appears in one place, “GitHub” in another; “Sign in with Github” competes with “Continue with GitHub”. | Use “GitHub” and “Continue with GitHub” for OAuth. Use “Sign in” consistently for the email path. |
-| 10 | `--accent` is identical to `--primary`; it cannot act as a separate highlight surface. | Reserve accent for selection/emphasis; do not introduce a second brand hue without a decision. |
-| 11 | The destructive button style is danger text on a 10% danger tint: 4.01:1 default, 3.31:1 on hover. | Use a solid danger fill with `--destructive-foreground`; keep danger text for errors on card/background. |
-| 12 | The auth evidence has no link/text-primary use; `--primary` is only 2.81:1 as text on the dark canvas. | Add `--primary-text` for links, icons, and non-text markers; keep `--primary` for fills. Confirm the added token. |
-| 13 | Modals, toasts, empty states, and navigation are not present in the auth evidence. | The rules above are derived from the same tokens and state model. Validate them against the first real dashboard, settings, and list pages. |
+- **Easings:** `--ad-ease-out: cubic-bezier(0.22, 1, 0.36, 1)` and `--ad-ease-spring: cubic-bezier(0.32, 0.72, 0, 1)`.
+- **Animations:**
+  - `obsidian-ad-enter` (`420ms` staggered via `--i * var(--ad-stagger)`, `55ms` initial / `32ms` after `900ms` boot)
+  - `obsidian-ad-swap-in` (`220ms` fade + `4px` rise + `2px` blur clear for titles/captions)
+  - `obsidian-ad-shimmer` (`4.5s` brand badge sheen)
+  - `obsidian-ad-spark-draw` (`700ms`) & `obsidian-ad-fade-in` (`300ms`–`500ms`)
+  - `obsidian-ad-share` (`600ms` `scaleX(0 → 1)` for outcome/share bars)
+  - `obsidian-ad-bar-grow` (`500ms` `scaleY(0.08 → 1)`)
+- **Interactive press:** `active:scale-[0.96]` on dashboard buttons (`150ms` `--ad-ease-out`).
