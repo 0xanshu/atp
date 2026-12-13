@@ -3,6 +3,9 @@
 import { useTheme } from "next-themes";
 import {
   useId,
+  useLayoutEffect,
+  useRef,
+  useState,
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
@@ -131,8 +134,8 @@ export function Segmented<T extends string>({
 export function Sparkline({
   data,
   tone = "good",
-  width = 132,
-  height = 34,
+  width = 220,
+  height = 42,
 }: {
   data: number[];
   tone?: "good" | "bad";
@@ -140,11 +143,27 @@ export function Sparkline({
   height?: number;
 }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [boxWidth, setBoxWidth] = useState(width);
+
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    if (el.clientWidth > 0) setBoxWidth(el.clientWidth);
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry && entry.contentRect.width > 0) {
+        setBoxWidth(entry.contentRect.width);
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   if (data.length < 2) return null;
   const min = Math.min(...data);
   const max = Math.max(...data);
   const pts = data.map((v, i) => [
-    (i / (data.length - 1)) * width,
+    (i / (data.length - 1)) * boxWidth,
     height - 3 - ((v - min) / (max - min || 1)) * (height - 8),
   ]);
   let line = `M ${pts[0]![0]!.toFixed(1)} ${pts[0]![1]!.toFixed(1)}`;
@@ -155,44 +174,46 @@ export function Sparkline({
   }
   const last = pts[pts.length - 1]!;
   line += ` T ${last[0]!.toFixed(1)} ${last[1]!.toFixed(1)}`;
-  const area = `${line} L ${width} ${height} L 0 ${height} Z`;
+  const area = `${line} L ${boxWidth} ${height} L 0 ${height} Z`;
 
   return (
-    <svg
-      className="h-[34px] w-full overflow-visible data-[tone=bad]:text-[var(--ad-bad)] data-[tone=good]:text-[var(--ad-good)]"
-      data-tone={tone}
-      viewBox={`0 0 ${width} ${height}`}
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id={`g${id}`} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="currentColor" stopOpacity="0.28" />
-          <stop offset="1" stopColor="currentColor" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path
-        className="opacity-0 animate-[obsidian-ad-fade-in_500ms_ease_400ms_forwards]"
-        d={area}
-        fill={`url(#g${id})`}
-      />
-      <path
-        className="[stroke-dasharray:1] [stroke-dashoffset:1] animate-[obsidian-ad-spark-draw_700ms_var(--ad-ease-out)_200ms_forwards]"
-        d={line}
-        pathLength={1}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1.6}
-        vectorEffect="non-scaling-stroke"
-      />
-      <circle
-        className="opacity-0 animate-[obsidian-ad-fade-in_300ms_ease_750ms_forwards]"
-        cx={last[0]}
-        cy={last[1]}
-        r={2.6}
-        fill="currentColor"
-      />
-    </svg>
+    <div ref={containerRef} className="w-full" style={{ height }}>
+      <svg
+        className="block size-full overflow-visible data-[tone=bad]:text-[var(--ad-bad)] data-[tone=good]:text-[var(--ad-good)]"
+        data-tone={tone}
+        viewBox={`0 0 ${boxWidth} ${height}`}
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id={`g${id}`} x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stopColor="currentColor" stopOpacity="0.28" />
+            <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path
+          className="opacity-0 animate-[obsidian-ad-fade-in_500ms_ease_400ms_forwards]"
+          d={area}
+          fill={`url(#g${id})`}
+        />
+        <path
+          className="animate-[obsidian-ad-spark-draw_700ms_var(--ad-ease-out)_200ms_both]"
+          d={line}
+          pathLength={1}
+          strokeDasharray={1}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.6}
+          strokeLinecap="round"
+        />
+        <circle
+          className="opacity-0 animate-[obsidian-ad-fade-in_300ms_ease_750ms_forwards]"
+          cx={last[0]}
+          cy={last[1]}
+          r={2.6}
+          fill="currentColor"
+        />
+      </svg>
+    </div>
   );
 }
 
