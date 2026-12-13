@@ -13,10 +13,6 @@ import (
 	"github.com/anshu/atp/apps/api/internal/middleware"
 )
 
-type App struct {
-	DB *sql.DB
-}
-
 func main() {
 	cfg, err := config.Load()
 	if err != nil {
@@ -38,17 +34,16 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 
-	log.Printf("api listening on %s (env=%s)", cfg.HTTPAddr, cfg.Env)
-	if err := srv.ListenAndServe(); err != nil {
-		log.Fatal(err)
-	}
-
 	dbURL := os.Getenv("DATABASE_URL")
 	db, err := sql.Open("postgres", dbURL)
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			log.Printf("close database: %v", err)
+		}
+	}()
 
 	myapp := &app.App{DB: db} //connects to db
 	// _ = myapp
@@ -57,9 +52,16 @@ func main() {
 
 	mux.Handle("/internal", gaurd(http.HandlerFunc(getInternalData)))
 
+	log.Printf("api listening on %s (env=%s)", cfg.HTTPAddr, cfg.Env)
+	if err := srv.ListenAndServe(); err != nil {
+		log.Fatal(err)
+	}
+
 }
 
-func getInternalData(w http.ResponseWriter, r *http.Request) {
+func getInternalData(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	w.Write([]byte(`{"message": "hellooo"}`))
+	if _, err := w.Write([]byte(`{"message": "hellooo"}`)); err != nil {
+		log.Printf("write internal response: %v", err)
+	}
 }
