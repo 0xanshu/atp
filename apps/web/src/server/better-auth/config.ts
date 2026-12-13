@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { Pool } from "pg";
 import { env } from "~/env";
+import { admin } from "better-auth/plugins"
 
 const pool = new Pool({ connectionString: env.DATABASE_URL });
 
@@ -23,6 +24,11 @@ export const auth = betterAuth({
       }),
     },
   },
+  plugins:[
+    admin({
+      defaultRole:"user",
+    }),
+  ],
 });
 
 export type Session = typeof auth.$Infer.Session;

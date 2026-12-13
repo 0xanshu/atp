@@ -2,12 +2,20 @@
 package main
 
 import (
+	"database/sql"
 	"log"
 	"net/http"
+	"os"
 	"time"
 
+	app "github.com/anshu/atp/apps/api"
 	"github.com/anshu/atp/apps/api/internal/config"
+	"github.com/anshu/atp/apps/api/internal/middleware"
 )
+
+type App struct {
+	DB *sql.DB
+}
 
 func main() {
 	cfg, err := config.Load()
@@ -34,4 +42,24 @@ func main() {
 	if err := srv.ListenAndServe(); err != nil {
 		log.Fatal(err)
 	}
+
+	dbURL := os.Getenv("DATABASE_URL")
+	db, err := sql.Open("postgres", dbURL)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	myapp := &app.App{DB: db} //connects to db
+	// _ = myapp
+
+	gaurd := middleware.SessionAuth(myapp)
+
+	mux.Handle("/internal", gaurd(http.HandlerFunc(getInternalData)))
+
+}
+
+func getInternalData(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Write([]byte(`{"message": "hellooo"}`))
 }
