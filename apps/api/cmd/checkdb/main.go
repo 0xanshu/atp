@@ -1,3 +1,4 @@
+// Package main checks database connectivity and schema information.
 package main
 
 import (
@@ -22,7 +23,7 @@ func main() {
 	defer db.Close()
 
 	rows, err := db.Query(context.Background(),
-	  `SELECT table_name
+		`SELECT table_name
 		FROM information_schema.tables
 		WHERE table_schema = 'public'
 		ORDER BY table_name;`)

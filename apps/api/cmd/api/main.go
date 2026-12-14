@@ -20,7 +20,7 @@ func main() {
 
 	db, err := database.NewPostgres(cfg.DatabaseURL)
 	if err != nil {
-    log.Fatalf("database: %v", err)
+		log.Fatalf("database: %v", err)
 	}
 	defer db.Close()
 
@@ -36,12 +36,12 @@ func main() {
 	})
 
 	srv := &http.Server{
-    Addr: cfg.HTTPAddr,
-    Handler: cors.New(cors.Options{
-        AllowedOrigins: []string{"http://localhost:3000"},
-        AllowedMethods: []string{"GET", "POST", "DELETE", "OPTIONS"},
-        AllowedHeaders: []string{"Content-Type", "Authorization"},
-    }).Handler(mux),
+		Addr: cfg.HTTPAddr,
+		Handler: cors.New(cors.Options{
+			AllowedOrigins: []string{"http://localhost:3000"},
+			AllowedMethods: []string{"GET", "POST", "DELETE", "OPTIONS"},
+			AllowedHeaders: []string{"Content-Type", "Authorization"},
+		}).Handler(mux),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,
