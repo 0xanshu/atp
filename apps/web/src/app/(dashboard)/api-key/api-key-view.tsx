@@ -15,36 +15,35 @@ import {
 } from "~/components/dashboard/ui";
 import { cn } from "~/lib/utils";
 
-const HARDCODED_API_KEY = "atp_live_9f4c2b8e1a7d3c60e5f2b4a8";
+//const HARDCODED_API_KEY = "atp_live_9f4c2b8e1a7d3c60e5f2b4a8";
 
 export function ApiKeyView() {
   const [created, setCreated] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [apikey,setApikey]= useState();
+  const [apikey,setApikey]= useState<string | null>(null);
   const [pingReceivedAt, setPingReceivedAt] = useState<string | null>(null);
   const copyTimerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => () => window.clearTimeout(copyTimerRef.current), []);
 
   async function createApiKey() {
-    setCreated(true);
     setCopied(false);
     setPingReceivedAt(null);
 
     try{
-        const response = await fetch('https://localhost:8080/api-key/[id]',{
+        const response = await fetch('http://localhost:8080/api/keys',{
         method : 'POST',
         headers : {"Content-Type" : "application/json"},
-        body : JSON.stringify({name: username}),
+        body : JSON.stringify({name: "liza"}),
       });
       
       if(!response.ok){
         throw new Error(`Api key is not created, status:${response.status}`);
       }
 
-      const result = response.json;
-      console.log("Result: ",JSON.stringify(result));
-      return result;
+      const result = await response.json();
+      setApikey(result.secret);
+      setCreated(true);
     }
     catch(error){
       if(error instanceof Error){ 
@@ -53,13 +52,13 @@ export function ApiKeyView() {
       }
       else{
         console.log("Unexpected error.",error);
-        return "An unexpected error occured";
       }
     }
   }
   async function copyKey() {
+    if(!apikey) return
     try {
-      await navigator.clipboard.writeText(HARDCODED_API_KEY);
+      await navigator.clipboard.writeText(apikey);
       setCopied(true);
       window.clearTimeout(copyTimerRef.current);
       copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800);
@@ -105,7 +104,7 @@ export function ApiKeyView() {
               <div className="flex min-w-0 items-center gap-2.5">
                 <KeyIcon size={16} className="flex-none text-[var(--ad-text-2)]" />
                 <code className="truncate rounded-[6px] border border-[var(--ad-border)] bg-[var(--ad-surface)] px-2 py-1 font-mono text-[12.5px]">
-                  {HARDCODED_API_KEY}
+                  {apikey}
                 </code>
               </div>
               <button
@@ -164,7 +163,7 @@ export function ApiKeyView() {
               </p>
 
               <code className="overflow-x-auto rounded-lg border border-[var(--ad-border)] bg-[var(--ad-surface)] px-3 py-2 font-mono text-[12px] text-[var(--ad-text)]">
-                {`curl -H "Authorization: Bearer ${HARDCODED_API_KEY}" https://api.atp.markets/v1/ping`}
+                {`curl -H "Authorization: Bearer ${apikey}" https://api.atp.markets/v1/ping`}
               </code>
 
               <div className="flex flex-wrap items-center justify-end gap-2">
