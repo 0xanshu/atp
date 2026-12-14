@@ -10,6 +10,7 @@ import (
 type Dbupdate interface {
     GetActiveKey(ctx context.Context, userID string) (*APIKey, error)
     CreateKey(ctx context.Context, key APIKey, keyHash string) error
+    //ValidateKey(ctx context.Context, keyHash string) (bool, error)
 }
 
 type PostgresRepository struct {
@@ -61,3 +62,10 @@ func (r *PostgresRepository) CreateKey(ctx context.Context, key APIKey, keyHash 
 
     return err
 }
+
+//func(r *PostgresRepository) ValidateKey(ctx context.Context, keyHash string) (bool, error){
+  //  result, err:= r.db.Exec(ctx,
+   //             ``,keyhash)
+//
+  //  return false , err
+//}

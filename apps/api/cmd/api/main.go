@@ -9,6 +9,7 @@ import (
 	"github.com/anshu/atp/apps/api/internal/apikey"
 	"github.com/anshu/atp/apps/api/internal/config"
 	"github.com/anshu/atp/apps/api/internal/database"
+	"github.com/rs/cors"
 )
 
 func main() {
@@ -35,8 +36,12 @@ func main() {
 	})
 
 	srv := &http.Server{
-		Addr:              cfg.HTTPAddr,
-		Handler:           mux,
+    Addr: cfg.HTTPAddr,
+    Handler: cors.New(cors.Options{
+        AllowedOrigins: []string{"http://localhost:3000"},
+        AllowedMethods: []string{"GET", "POST", "DELETE", "OPTIONS"},
+        AllowedHeaders: []string{"Content-Type", "Authorization"},
+    }).Handler(mux),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,
