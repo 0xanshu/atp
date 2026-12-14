@@ -2,7 +2,13 @@ import { betterAuth } from "better-auth";
 import { Pool } from "pg";
 import { env } from "~/env";
 
-const pool = new Pool({ connectionString: env.DATABASE_URL });
+const globalForDb = globalThis as { __atpAuthPool?: Pool };
+const pool =
+  globalForDb.__atpAuthPool ??
+  new Pool({ connectionString: env.DATABASE_URL });
+if (env.NODE_ENV !== "production") {
+  globalForDb.__atpAuthPool = pool;
+}
 
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
@@ -12,7 +18,7 @@ export const auth = betterAuth({
     enabled: true,
   },
   onAPIError: {
-    errorURL: "/",
+    errorURL: "/sign-in",
   },
   socialProviders: {
     github: {
@@ -24,5 +30,3 @@ export const auth = betterAuth({
     },
   },
 });
-
-export type Session = typeof auth.$Infer.Session;
