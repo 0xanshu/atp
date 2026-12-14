@@ -1,5 +1,6 @@
 "use client";
 
+import { username } from "better-auth/plugins";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   ActivityIcon,
@@ -19,17 +20,43 @@ const HARDCODED_API_KEY = "atp_live_9f4c2b8e1a7d3c60e5f2b4a8";
 export function ApiKeyView() {
   const [created, setCreated] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [apikey,setApikey]= useState();
   const [pingReceivedAt, setPingReceivedAt] = useState<string | null>(null);
   const copyTimerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => () => window.clearTimeout(copyTimerRef.current), []);
 
-  function createApiKey() {
+  async function createApiKey() {
     setCreated(true);
     setCopied(false);
     setPingReceivedAt(null);
-  }
 
+    try{
+        const response = await fetch('https://localhost:8080/api-key/[id]',{
+        method : 'POST',
+        headers : {"Content-Type" : "application/json"},
+        body : JSON.stringify({name: username}),
+      });
+      
+      if(!response.ok){
+        throw new Error(`Api key is not created, status:${response.status}`);
+      }
+
+      const result = response.json;
+      console.log("Result: ",JSON.stringify(result));
+      return result;
+    }
+    catch(error){
+      if(error instanceof Error){ 
+      console.log("error: ",error.message);
+      return error.message;
+      }
+      else{
+        console.log("Unexpected error.",error);
+        return "An unexpected error occured";
+      }
+    }
+  }
   async function copyKey() {
     try {
       await navigator.clipboard.writeText(HARDCODED_API_KEY);
