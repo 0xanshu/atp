@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/anshu/atp/apps/api/internal/apikey"
 	"github.com/anshu/atp/apps/api/internal/config"
+	"github.com/anshu/atp/apps/api/internal/database"
 )
 
 func main() {
@@ -15,7 +17,18 @@ func main() {
 		log.Fatalf("config: %v", err)
 	}
 
+	db, err := database.NewPostgres(cfg.DatabaseURL)
+	if err != nil {
+    log.Fatalf("database: %v", err)
+	}
+	defer db.Close()
+
+	dbupdate := apikey.NewPostgresRepository(db)
+	service := apikey.NewService(dbupdate)
+	handler := apikey.NewHandler(service)
+
 	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/keys", handler.CreateKey)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
