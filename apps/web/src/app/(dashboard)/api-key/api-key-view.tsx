@@ -1,6 +1,5 @@
 "use client";
 
-import { username } from "better-auth/plugins";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   ActivityIcon,
@@ -16,7 +15,9 @@ import {
 import { cn } from "~/lib/utils";
 
 //const HARDCODED_API_KEY = "atp_live_9f4c2b8e1a7d3c60e5f2b4a8";
-
+interface CreateKeyResponse {
+  secret: string;
+}
 export function ApiKeyView() {
   const [created, setCreated] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -41,7 +42,7 @@ export function ApiKeyView() {
         throw new Error(`Api key is not created, status:${response.status}`);
       }
 
-      const result = await response.json();
+      const result = (await response.json()) as CreateKeyResponse;
       setApikey(result.secret);
       setCreated(true);
     }
