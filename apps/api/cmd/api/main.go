@@ -2,21 +2,46 @@
 package main
 
 import (
+	"context"
 	"database/sql"
+	"fmt"
 	"log"
 	"net/http"
-	"os"
 	"time"
 
 	app "github.com/anshu/atp/apps/api"
 	"github.com/anshu/atp/apps/api/internal/config"
 	"github.com/anshu/atp/apps/api/internal/middleware"
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatalf("config: %v", err)
+		return fmt.Errorf("config: %w", err)
+	}
+
+	db, err := sql.Open("pgx", cfg.DatabaseURL)
+	if err != nil {
+		return fmt.Errorf("open database: %w", err)
+	}
+	defer func() {
+		if err := db.Close(); err != nil {
+			log.Printf("close database: %v", err)
+		}
+	}()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	err = db.PingContext(ctx)
+	cancel()
+	if err != nil {
+		return fmt.Errorf("connect to database: %w", err)
 	}
 
 	mux := http.NewServeMux()
@@ -24,6 +49,10 @@ func main() {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
 	})
+
+	myapp := &app.App{DB: db}
+	guard := middleware.SessionAuth(myapp)
+	mux.Handle("/internal", guard(http.HandlerFunc(getInternalData)))
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
@@ -34,29 +63,12 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 
-	dbURL := os.Getenv("DATABASE_URL")
-	db, err := sql.Open("postgres", dbURL)
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer func() {
-		if err := db.Close(); err != nil {
-			log.Printf("close database: %v", err)
-		}
-	}()
-
-	myapp := &app.App{DB: db} //connects to db
-	// _ = myapp
-
-	gaurd := middleware.SessionAuth(myapp)
-
-	mux.Handle("/internal", gaurd(http.HandlerFunc(getInternalData)))
-
 	log.Printf("api listening on %s (env=%s)", cfg.HTTPAddr, cfg.Env)
-	if err := srv.ListenAndServe(); err != nil {
-		log.Fatal(err)
+	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		return fmt.Errorf("serve API: %w", err)
 	}
 
+	return nil
 }
 
 func getInternalData(w http.ResponseWriter, _ *http.Request) {
