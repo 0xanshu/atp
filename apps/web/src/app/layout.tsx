@@ -1,15 +1,9 @@
 import "../styles/globals.css";
 
 import { type Metadata } from "next";
-import { Geist, JetBrains_Mono, Geist_Mono } from "next/font/google";
+import { Geist, JetBrains_Mono } from "next/font/google";
 import { ThemeProvider } from "~/components/theme-provider";
-import { ThemeToggle } from "~/components/theme-toggle";
 import { cn } from "~/lib/utils";
-
-const geistMonoHeading = Geist_Mono({
-  subsets: ["latin"],
-  variable: "--font-heading",
-});
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
@@ -17,8 +11,8 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ATP | Sign in",
-  description: "Sign in to ATP Markets.",
+  title: "ATP",
+  description: "Open games and market pools on ATP Markets.",
   icons: [{ rel: "icon", url: "/favicon.ico" }],
 };
 
@@ -34,20 +28,10 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn(
-        geist.variable,
-        "font-mono",
-        jetbrainsMono.variable,
-        geistMonoHeading.variable,
-      )}
+      className={cn(geist.variable, jetbrainsMono.variable, "font-sans")}
     >
       <body>
-        <ThemeProvider>
-          <div className="fixed top-4 right-4 z-50">
-            <ThemeToggle />
-          </div>
-          {children}
-        </ThemeProvider>
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

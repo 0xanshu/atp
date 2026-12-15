@@ -1,6 +1,6 @@
-# Arbitrage Trading Platform
+# Mock Trading Platform
 
-A platform for price markets where competitors use bots to read market data and place bets through an API.
+A platform for price markets to read market data and place bets through an API.
 
 ## Architecture
 
