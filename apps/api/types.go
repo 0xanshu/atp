@@ -1,9 +1,12 @@
-// Package app contains shared application types and dependencies.
 package app
 
-import "database/sql"
+import (
+	"database/sql"
 
-// App holds dependencies used by API handlers and middleware.
+	"github.com/redis/go-redis/v9"
+)
+
 type App struct {
-	DB *sql.DB
+	DB    *sql.DB
+	Redis *redis.Client
 }
