@@ -6,7 +6,6 @@
     "go:lint": "golangci-lint run",
     "go:typecheck": "go vet ./...",
     "go:test": "go test -race ./...",
-    "dev": "bun --env-file=../../.env run go run ./cmd/api",
-    "auth:migrate": "bunx @better-auth/cli migrate --yes"
+    "dev": "bun --env-file=../../.env run go run ./cmd/api"
   }
 }
