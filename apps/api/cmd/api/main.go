@@ -29,6 +29,9 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
+	if err := database.CreateAuthSchema(ctx, db); err != nil {
+		log.Fatalf("create auth schema: %v", err)
+	}
 	if err := database.CreateAPIKeysTable(ctx, db); err != nil {
 		log.Fatalf("create api_keys table: %v", err)
 	}
