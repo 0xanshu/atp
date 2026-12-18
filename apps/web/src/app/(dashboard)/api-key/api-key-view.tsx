@@ -76,6 +76,7 @@ export function ApiKeyView() {
       }
     }
   }
+  //revoke feature
   async function revokeApiKey() {
   try {
     const response = await fetch(`${API_BASE_URL}/api/keys`, {
