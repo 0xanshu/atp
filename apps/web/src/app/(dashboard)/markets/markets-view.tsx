@@ -88,10 +88,6 @@ export function MarketsView() {
           >
             <div className="flex items-center justify-between gap-3">
               <h2 className="m-0 text-[15px] font-semibold">{group.game}</h2>
-              <span className="text-[12px] text-[var(--ad-text-3)]">
-                {group.markets.length}{" "}
-                {group.markets.length === 1 ? "market" : "markets"}
-              </span>
             </div>
             <div className="grid grid-cols-2 gap-3 max-[760px]:grid-cols-1">
               {group.markets.map((m) => (
