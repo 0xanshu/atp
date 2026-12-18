@@ -10,7 +10,25 @@ package market_services
 
 import "github.com/redis/go-redis/v9"
 
+type Pool struct {
+	Pool1 string //marshal it later from decimal to json.number to json.marshal for raw
+	Pool2 string
+}
+
+type Percentages struct {
+	M1N1 string
+	M1N2 string
+	M2N1 string
+	M2N2 string
+}
+
+type Pairs struct {
+	Pool        Pool
+	Percentages Percentages
+}
+
 func Marketservice(rdb *redis.Client) {
+
 	// videoBytes, err := json.Marshal(video)
 	// if err != nil {
 	// 	panic(err)

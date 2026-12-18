@@ -12,7 +12,7 @@ import (
 	app "github.com/anshu/atp/apps/api"
 	"github.com/anshu/atp/apps/api/internal/config"
 	"github.com/anshu/atp/apps/api/internal/middleware"
-	marketprices "github.com/anshu/atp/apps/api/market_prices"
+	marketprices "github.com/anshu/atp/apps/api/market_prices_percentages"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/redis/go-redis/v9"
 )
@@ -86,7 +86,7 @@ func run() error {
 	myapp := &app.App{DB: db, Redis: rdb}
 	guard := middleware.SessionAuth(myapp)
 	mux.Handle("/internal", guard(http.HandlerFunc(getInternalData)))
-	mux.Handle("GET /market-prices", marketprices.Handler(myapp.Redis))
+	mux.Handle("GET /market-prices-percentages", marketprices.Handler(myapp.Redis, myapp.DB))
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
