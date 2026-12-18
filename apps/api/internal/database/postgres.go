@@ -43,3 +43,29 @@ func NewPostgres(databaseURL string) (*pgxpool.Pool, error) {
 
 	return pool, nil
 }
+
+// CreateAPIKeysTable creates the API keys table if it does not exist.
+func CreateAPIKeysTable(ctx context.Context, db *pgxpool.Pool) error {
+	query := `CREATE TABLE IF NOT EXISTS api_keys (
+			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+			user_id TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+			name TEXT NOT NULL,
+			key_prefix TEXT NOT NULL,
+			key_hash TEXT NOT NULL UNIQUE,
+			created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			last_used_at TIMESTAMPTZ,
+			revoked_at TIMESTAMPTZ
+		);
+
+		CREATE UNIQUE INDEX IF NOT EXISTS one_active_key_per_user
+		ON api_keys(user_id)
+		WHERE revoked_at IS NULL;`
+
+	_, err := db.Exec(ctx, query)
+
+	if err != nil {
+		return err
+	}
+
+	return nil
+}

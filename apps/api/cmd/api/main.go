@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"time"
@@ -24,12 +25,20 @@ func main() {
 	}
 	defer db.Close()
 
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	if err := database.CreateAPIKeysTable(ctx, db); err != nil {
+		log.Fatalf("create api_keys table: %v", err)
+	}
 	dbupdate := apikey.NewPostgresRepository(db)
 	service := apikey.NewService(dbupdate)
 	handler := apikey.NewHandler(service)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/keys", handler.CreateKey)
+	mux.HandleFunc("GET /api/keys", handler.GetKey)
+	mux.HandleFunc("DELETE /api/keys", handler.RevokeKey)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))

@@ -5,6 +5,7 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -12,6 +13,7 @@ import (
 type Dbupdate interface {
 	GetActiveKey(ctx context.Context, userID string) (*APIKey, error)
 	CreateKey(ctx context.Context, key APIKey, keyHash string) error
+	RevokeKey(ctx context.Context, userID string) error
 	//ValidateKey(ctx context.Context, keyHash string) (bool, error)
 }
 
@@ -64,6 +66,27 @@ func (r *PostgresRepository) CreateKey(ctx context.Context, key APIKey, keyHash 
 		key.KeyPrefix,
 		keyHash,
 		key.CreatedAt,
+	)
+
+	if err != nil {
+		var pgErr *pgconn.PgError
+		pgErr, ok := err.(*pgconn.PgError)
+
+		if ok && pgErr.Code == "23505" {
+			return ErrKeyAlreadyExists
+		}
+		return err
+	}
+	return nil
+}
+
+// RevokeKey revokes the user's active API key.
+func (r *PostgresRepository) RevokeKey(ctx context.Context, userID string) error {
+	_, err := r.db.Exec(ctx,
+		`UPDATE api_keys
+        SET revoked_at = CURRENT_TIMESTAMP
+        WHERE user_id = $1 AND revoked_at IS NULL`,
+		userID,
 	)
 
 	return err

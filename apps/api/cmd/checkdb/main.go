@@ -41,4 +41,7 @@ func main() {
 		}
 		fmt.Println("-", table)
 	}
+	if err := rows.Err(); err != nil {
+		log.Fatal(err)
+	}
 }
