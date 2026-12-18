@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { Pool } from "pg";
 import { env } from "~/env";
+import { admin } from "better-auth/plugins"
 
 const globalForDb = globalThis as { __atpAuthPool?: Pool };
 const pool =
@@ -29,4 +30,9 @@ export const auth = betterAuth({
       }),
     },
   },
+  plugins:[
+    admin({
+      defaultRole:"user",
+    }),
+  ],
 });
