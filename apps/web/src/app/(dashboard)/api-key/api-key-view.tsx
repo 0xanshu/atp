@@ -13,6 +13,7 @@ import {
   PageLayout,
 } from "~/components/dashboard/ui";
 import { cn } from "~/lib/utils";
+import { apiUrl } from "~/lib/api";
 
 //const HARDCODED_API_KEY = "atp_live_9f4c2b8e1a7d3c60e5f2b4a8";
 interface CreateKeyResponse {
@@ -26,25 +27,32 @@ export function ApiKeyView() {
   const copyTimerRef = useRef<number | undefined>(undefined);
   const [hasActiveKey, setHasActiveKey] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+  //const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
   useEffect(() => {
   async function getApiKey() {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/keys`);
+      const response = await fetch(apiUrl("/api/keys"), {
+        credentials: "include",
+      });
       if (response.status === 200) {
         setHasActiveKey(true);
       } else if (response.status === 204) {
         setHasActiveKey(false);
+      } else {
+        setErrorMessage(`Could not load API key status (${response.status}).`);
       }
-    } catch (error) {
-      console.log("Failed to fetch API key:", error);
+    } catch {
+      setErrorMessage("Could not reach the server.");
     }
   }
 
   void getApiKey();
+  }, []);
+
+  useEffect(() => {
   return () => window.clearTimeout(copyTimerRef.current);
-}, [API_BASE_URL]);
+  }, []);
 
   async function createApiKey() {
     setErrorMessage(null);
@@ -52,8 +60,9 @@ export function ApiKeyView() {
     setPingReceivedAt(null);
 
     try{
-        const response = await fetch(`${API_BASE_URL}/api/keys`,{
+        const response = await fetch(apiUrl("/api/keys"),{
         method : 'POST',
+        credentials : 'include',
         headers : {"Content-Type" : "application/json"},
         body : JSON.stringify({name: "liza"}),
       });
@@ -78,13 +87,15 @@ export function ApiKeyView() {
   }
   //revoke feature
   async function revokeApiKey() {
+  setErrorMessage(null);
   try {
-    const response = await fetch(`${API_BASE_URL}/api/keys`, {
+    const response = await fetch(apiUrl("/api/keys"), {
       method: "DELETE",
+      credentials: "include",
     });
 
-    if (!response.ok && response.status !== 204) {
-      throw new Error(`Failed to revoke API key: ${response.status}`);
+    if (!response.ok) {
+      throw new Error(`Failed to revoke API key (status ${response.status}).`);
     }
 
     setApikey(null);
@@ -93,9 +104,11 @@ export function ApiKeyView() {
     setCopied(false);
     setPingReceivedAt(null);
     } catch (error) {
-    console.log("Error revoking API key:", error);
-    }
+    setErrorMessage(
+      error instanceof Error ? error.message : "Something went wrong.",
+    );
   }
+}
   async function copyKey() {
     if(!apikey) return
     try {

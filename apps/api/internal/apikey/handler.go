@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+
+	"github.com/anshu/atp/apps/api/internal/middleware"
 )
 
 // Handler handles HTTP requests related to API keys.
@@ -18,14 +20,12 @@ func NewHandler(service *Service) *Handler {
 	}
 }
 
-type userIDKey struct{}
-
 // CreateKey handles requests to create an API key.
 func (h *Handler) CreateKey(w http.ResponseWriter, r *http.Request) {
 	//userID := "KP6DaVDs7zqJn0CO91scrP6uSp1rHRNz"
-	userID, check := r.Context().Value(userIDKey{}).(string)
+	userID, ok := middleware.UserID(r.Context())
 
-	if !check || userID == "" {
+	if !ok || userID == "" {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
@@ -65,9 +65,9 @@ func (h *Handler) CreateKey(w http.ResponseWriter, r *http.Request) {
 // GetKey handles requests to fetch the user's active API key.
 func (h *Handler) GetKey(w http.ResponseWriter, r *http.Request) {
 	//userID:="KP6DaVDs7zqJn0CO91scrP6uSp1rHRNz"
-	userID, check := r.Context().Value(userIDKey{}).(string)
+	userID, ok := middleware.UserID(r.Context())
 
-	if !check || userID == "" {
+	if !ok || userID == "" {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
@@ -94,9 +94,9 @@ func (h *Handler) GetKey(w http.ResponseWriter, r *http.Request) {
 // RevokeKey handles requests to revoke an API key.
 func (h *Handler) RevokeKey(w http.ResponseWriter, r *http.Request) {
 	//userID := "KP6DaVDs7zqJn0CO91scrP6uSp1rHRNz"
-	userID, check := r.Context().Value(userIDKey{}).(string)
+	userID, ok := middleware.UserID(r.Context())
 
-	if !check || userID == "" {
+	if !ok || userID == "" {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
