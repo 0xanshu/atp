@@ -146,9 +146,21 @@ export function buildAtpDashboardData(
 
   return {
     ranges: [
-      { id: "day", label: "24h", caption: "Live pool volume over the last 24 hours." },
-      { id: "week", label: "7d", caption: "Open games and market pools across the last 7 days." },
-      { id: "month", label: "30d", caption: "Monthly liquidity and pool growth across ATP." },
+      {
+        id: "day",
+        label: "24h",
+        caption: "Live pool volume over the last 24 hours.",
+      },
+      {
+        id: "week",
+        label: "7d",
+        caption: "Open games and market pools across the last 7 days.",
+      },
+      {
+        id: "month",
+        label: "30d",
+        caption: "Monthly liquidity and pool growth across ATP.",
+      },
     ],
     traders,
     kpis: {
@@ -251,7 +263,15 @@ export function buildAtpDashboardData(
           value: `$${Math.round(avgPool * 1.25).toLocaleString("en-US")}`,
           delta: 9,
           icon: "pulse",
-          spark: [1800, 1950, 2100, 2260, 2410, 2580, Math.round(avgPool * 1.25)],
+          spark: [
+            1800,
+            1950,
+            2100,
+            2260,
+            2410,
+            2580,
+            Math.round(avgPool * 1.25),
+          ],
         },
       ],
     },
@@ -261,4 +281,3 @@ export function buildAtpDashboardData(
 }
 
 export const atpDashboardDemoData = buildAtpDashboardData(dashboardGames);
-

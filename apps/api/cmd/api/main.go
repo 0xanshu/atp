@@ -3,94 +3,84 @@ package main
 
 import (
 	"context"
-	"database/sql"
-	"fmt"
 	"log"
 	"net/http"
 	"time"
 
-	app "github.com/anshu/atp/apps/api"
+	application "github.com/anshu/atp/apps/api"
+	"github.com/anshu/atp/apps/api/internal/apikey"
 	"github.com/anshu/atp/apps/api/internal/config"
+	"github.com/anshu/atp/apps/api/internal/database"
 	"github.com/anshu/atp/apps/api/internal/middleware"
 	marketprices "github.com/anshu/atp/apps/api/market_prices_percentages"
-	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/redis/go-redis/v9"
+	"github.com/rs/cors"
 )
 
 func main() {
-	if err := run(); err != nil {
-		log.Fatal(err)
-	}
-}
-
-func run() error {
 	cfg, err := config.Load()
 	if err != nil {
-		return fmt.Errorf("config: %w", err)
+		log.Fatalf("config: %v", err)
 	}
 
-	db, err := sql.Open("pgx", cfg.DatabaseURL)
+	db, err := database.NewPostgres(cfg.DatabaseURL)
 	if err != nil {
-		return fmt.Errorf("open database: %w", err)
+		log.Fatalf("database: %v", err)
 	}
+	defer db.Close()
+
+	redisOptions, err := redis.ParseURL(cfg.RedisURL)
+	if err != nil {
+		log.Fatalf("parse Redis URL: %v", err)
+	}
+	rdb := redis.NewClient(redisOptions)
 	defer func() {
-		if err := db.Close(); err != nil {
-			log.Printf("close database: %v", err)
+		if err := rdb.Close(); err != nil {
+			log.Printf("close Redis client: %v", err)
 		}
 	}()
 
-	dbctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	err = db.PingContext(dbctx)
-	cancel()
-	if err != nil {
-		return fmt.Errorf("connect to database: %w", err)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	if err := database.CreateAuthSchema(ctx, db); err != nil {
+		log.Fatalf("create auth schema: %v", err)
+	}
+	if err := database.CreateAPIKeysTable(ctx, db); err != nil {
+		log.Fatalf("create api_keys table: %v", err)
+	}
+	if err := database.CreateMarketTables(ctx, db); err != nil {
+		log.Fatalf("create market tables: %v", err)
 	}
 
-	// var redis_sentinels = os.Getenv("REDIS_SENTINALS")
-	// var redis_master = os.Getenv("REDIS_MASTER_NAME")
-	// var redis_password = os.Getenv("REDIS_PASSWORD")
+	user := middleware.UserAuth(db)
+	dbupdate := apikey.NewPostgresRepository(db)
+	service := apikey.NewService(dbupdate)
+	handler := apikey.NewHandler(service)
 
-	// sentinelAddrs := strings.Split(redis_sentinels, ",")
-
-	// rdb := redis.NewFailoverClient(&redis.FailoverOptions{
-	// 	MasterName:    redis_master,
-	// 	SentinelAddrs: sentinelAddrs,
-	// 	Password:      redis_password,
-	// 	DB:            0,
-	// })
-
-	// redisClient = rdb
-
-	rdb := redis.NewClient(&redis.Options{
-		Addr:     "localhost:6379",
-		Password: "",
-		DB:       0,
-	})
-
-	//Verify connection
-	var ctx = context.Background()
-	pong, err := rdb.Ping(ctx).Result()
-	if err != nil {
-		return fmt.Errorf("couldnt connect to redis: %w", err)
+	myapp := &application.App{
+		DB:    db,
+		Redis: rdb,
 	}
-	fmt.Println(pong) // PONG
-
-	rdb.Ping(ctx)
 
 	mux := http.NewServeMux()
+	mux.Handle("POST /api/keys", user(http.HandlerFunc(handler.CreateKey)))
+	mux.Handle("GET /api/keys", user(http.HandlerFunc(handler.GetKey)))
+	mux.Handle("DELETE /api/keys", user(http.HandlerFunc(handler.RevokeKey)))
+	mux.Handle("GET /market-prices-percentages", marketprices.Handler(myapp))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
 	})
 
-	myapp := &app.App{DB: db, Redis: rdb}
-	guard := middleware.SessionAuth(myapp)
-	mux.Handle("/internal", guard(http.HandlerFunc(getInternalData)))
-	mux.Handle("GET /market-prices-percentages", marketprices.Handler(myapp.Redis, myapp.DB))
-
 	srv := &http.Server{
-		Addr:              cfg.HTTPAddr,
-		Handler:           mux,
+		Addr: cfg.HTTPAddr,
+		Handler: cors.New(cors.Options{
+			AllowedOrigins:   []string{"http://localhost:3000"},
+			AllowedMethods:   []string{"GET", "POST", "DELETE", "OPTIONS"},
+			AllowedHeaders:   []string{"Content-Type", "Authorization"},
+			AllowCredentials: true,
+		}).Handler(mux),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,
@@ -98,16 +88,7 @@ func run() error {
 	}
 
 	log.Printf("api listening on %s (env=%s)", cfg.HTTPAddr, cfg.Env)
-	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-		return fmt.Errorf("serve API: %w", err)
-	}
-
-	return nil
-}
-
-func getInternalData(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	if _, err := w.Write([]byte(`{"message": "hellooo"}`)); err != nil {
-		log.Printf("write internal response: %v", err)
+	if err := srv.ListenAndServe(); err != nil {
+		log.Fatal(err)
 	}
 }

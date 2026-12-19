@@ -1,6 +1,9 @@
 import type { SVGProps } from "react";
 
-type IconProps = SVGProps<SVGSVGElement> & { size?: number; strokeWidth?: number };
+type IconProps = SVGProps<SVGSVGElement> & {
+  size?: number;
+  strokeWidth?: number;
+};
 
 function Icon({ size = 16, strokeWidth = 1.7, children, ...rest }: IconProps) {
   return (
@@ -199,4 +202,3 @@ export function SendIcon(props: IconProps) {
     </Icon>
   );
 }
-
