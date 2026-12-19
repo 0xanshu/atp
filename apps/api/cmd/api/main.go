@@ -3,16 +3,19 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"log"
 	"net/http"
 	"time"
 
-	app "github.com/anshu/atp/apps/api"
+	application "github.com/anshu/atp/apps/api"
+	"github.com/anshu/atp/apps/api/internal/apikey"
 	"github.com/anshu/atp/apps/api/internal/config"
+	"github.com/anshu/atp/apps/api/internal/database"
 	"github.com/anshu/atp/apps/api/internal/middleware"
-	_ "github.com/jackc/pgx/v5/stdlib"
+	marketprices "github.com/anshu/atp/apps/api/market_prices_percentages"
+	"github.com/redis/go-redis/v9"
+	"github.com/rs/cors"
 )
 
 func main() {
@@ -27,36 +30,66 @@ func run() error {
 		return fmt.Errorf("config: %w", err)
 	}
 
-	db, err := sql.Open("pgx", cfg.DatabaseURL)
+	db, err := database.NewPostgres(cfg.DatabaseURL)
 	if err != nil {
-		return fmt.Errorf("open database: %w", err)
+		return fmt.Errorf("database: %w", err)
 	}
+	defer db.Close()
+
+	redisOptions, err := redis.ParseURL(cfg.RedisURL)
+	if err != nil {
+		return fmt.Errorf("parse Redis URL: %w", err)
+	}
+	rdb := redis.NewClient(redisOptions)
 	defer func() {
-		if err := db.Close(); err != nil {
-			log.Printf("close database: %v", err)
+		if err := rdb.Close(); err != nil {
+			log.Printf("close Redis client: %v", err)
 		}
 	}()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	err = db.PingContext(ctx)
-	cancel()
-	if err != nil {
-		return fmt.Errorf("connect to database: %w", err)
+	defer cancel()
+
+	if err := database.CreateAuthSchema(ctx, db); err != nil {
+		return fmt.Errorf("create auth schema: %w", err)
+	}
+	if err := database.CreateAPIKeysTable(ctx, db); err != nil {
+		return fmt.Errorf("create api_keys table: %w", err)
+	}
+	if err := database.CreateMarketTables(ctx, db); err != nil {
+		return fmt.Errorf("create market tables: %w", err)
+	}
+
+	user := middleware.UserAuth(db)
+	dbupdate := apikey.NewPostgresRepository(db)
+	service := apikey.NewService(dbupdate)
+	handler := apikey.NewHandler(service)
+
+	myapp := &application.App{
+		DB:    db,
+		Redis: rdb,
 	}
 
 	mux := http.NewServeMux()
+	mux.Handle("POST /api/keys", user(http.HandlerFunc(handler.CreateKey)))
+	mux.Handle("GET /api/keys", user(http.HandlerFunc(handler.GetKey)))
+	mux.Handle("DELETE /api/keys", user(http.HandlerFunc(handler.RevokeKey)))
+	mux.Handle("GET /market-prices-percentages", marketprices.Handler(myapp))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
 	})
-
-	myapp := &app.App{DB: db}
-	guard := middleware.SessionAuth(myapp)
-	mux.Handle("/internal", guard(http.HandlerFunc(getInternalData)))
+	admin := middleware.SessionAuth(myapp)
+	mux.Handle("/internal", admin(http.HandlerFunc(getInternalData)))
 
 	srv := &http.Server{
-		Addr:              cfg.HTTPAddr,
-		Handler:           mux,
+		Addr: cfg.HTTPAddr,
+		Handler: cors.New(cors.Options{
+			AllowedOrigins:   []string{"http://localhost:3000"},
+			AllowedMethods:   []string{"GET", "POST", "DELETE", "OPTIONS"},
+			AllowedHeaders:   []string{"Content-Type", "Authorization"},
+			AllowCredentials: true,
+		}).Handler(mux),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,
@@ -67,7 +100,6 @@ func run() error {
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		return fmt.Errorf("serve API: %w", err)
 	}
-
 	return nil
 }
 

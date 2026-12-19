@@ -1,9 +1,13 @@
-// Package app contains shared application types and dependencies.
+// Package app contains clients shared by API handlers and services.
 package app
 
-import "database/sql"
+import (
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
+)
 
-// App holds dependencies used by API handlers and middleware.
+// App holds the shared PostgreSQL and Redis clients.
 type App struct {
-	DB *sql.DB
+	DB    *pgxpool.Pool
+	Redis *redis.Client
 }
