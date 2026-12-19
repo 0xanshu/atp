@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 
 	application "github.com/anshu/atp/apps/api"
 	marketservices "github.com/anshu/atp/apps/api/internal/market_service"
@@ -42,42 +43,46 @@ func readRedis(ctx context.Context, app *application.App) (map[string]marketserv
 	if app.Redis == nil {
 		return nil, fmt.Errorf("redis client is nil")
 	}
-	if app.DB == nil {
-		return nil, fmt.Errorf("database pool is nil")
-	}
-
-	rows, err := app.DB.Query(ctx, `SELECT pair_id FROM market_pool ORDER BY pair_id`)
-	if err != nil {
-		return nil, fmt.Errorf("query expected market pairs: %w", err)
-	}
-
-	pairIDs := make([]int, 0)
-	for rows.Next() {
-		var pairID int
-		if err := rows.Scan(&pairID); err != nil {
-			rows.Close()
-			return nil, fmt.Errorf("scan expected market pair: %w", err)
+	markets := make(map[string]marketservices.Pairs)
+	var cursor uint64
+	for {
+		keys, nextCursor, err := app.Redis.Scan(
+			ctx,
+			cursor,
+			marketservices.PairKeyPrefix+"*",
+			100,
+		).Result()
+		if err != nil {
+			return nil, fmt.Errorf("scan market pair keys: %w", err)
 		}
-		pairIDs = append(pairIDs, pairID)
-	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return nil, fmt.Errorf("iterate expected market pairs: %w", err)
-	}
-	rows.Close()
-	if len(pairIDs) == 0 {
-		return nil, fmt.Errorf("no market pairs exist")
+
+		for _, key := range keys {
+			rawPairID := strings.TrimPrefix(key, marketservices.PairKeyPrefix)
+			pairID, err := strconv.Atoi(rawPairID)
+			if err != nil || pairID < 1 || strconv.Itoa(pairID) != rawPairID {
+				return nil, fmt.Errorf("invalid market pair key %q", key)
+			}
+			fields, err := app.Redis.HGetAll(ctx, key).Result()
+			if err != nil {
+				return nil, fmt.Errorf("read market pair %d hash: %w", pairID, err)
+			}
+			pair, err := marketPairFromHash(pairID, fields)
+			if err != nil {
+				return nil, err
+			}
+			markets[strconv.Itoa(pairID)] = pair
+		}
+
+		cursor = nextCursor
+		if cursor == 0 {
+			break
+		}
 	}
 
-	keys := make([]string, len(pairIDs))
-	for i, pairID := range pairIDs {
-		keys[i] = marketservices.PairKeyPrefix + strconv.Itoa(pairID)
+	if len(markets) == 0 {
+		return nil, fmt.Errorf("no market data found in Redis")
 	}
-	values, err := app.Redis.MGet(ctx, keys...).Result()
-	if err != nil {
-		return nil, fmt.Errorf("read market pair cache: %w", err)
-	}
-	return decodeRedisPairs(pairIDs, values)
+	return markets, nil
 }
 
 func readPostgres(ctx context.Context, app *application.App) (map[string]marketservices.Pairs, error) {
@@ -144,29 +149,23 @@ func readPostgres(ctx context.Context, app *application.App) (map[string]markets
 	return markets, nil
 }
 
-func decodeRedisPairs(pairIDs []int, values []interface{}) (map[string]marketservices.Pairs, error) {
-	if len(values) != len(pairIDs) {
-		return nil, fmt.Errorf("redis returned %d values for %d market pairs", len(values), len(pairIDs))
+func marketPairFromHash(pairID int, fields map[string]string) (marketservices.Pairs, error) {
+	pair := marketservices.Pairs{
+		Pool: marketservices.Pool{
+			Pool1: fields["market_1_pool"],
+			Pool2: fields["market_2_pool"],
+		},
+		Percentages: marketservices.Percentages{
+			M1N1: fields["m1_n1"],
+			M1N2: fields["m1_n2"],
+			M2N1: fields["m2_n1"],
+			M2N2: fields["m2_n2"],
+		},
 	}
-
-	markets := make(map[string]marketservices.Pairs, len(pairIDs))
-	for i, value := range values {
-		raw, ok := value.(string)
-		if !ok {
-			return nil, fmt.Errorf("market pair %d is missing from Redis", pairIDs[i])
-		}
-
-		var pair marketservices.Pairs
-		if err := json.Unmarshal([]byte(raw), &pair); err != nil {
-			return nil, fmt.Errorf("decode market pair %d: %w", pairIDs[i], err)
-		}
-		if !completePair(pair) {
-			return nil, fmt.Errorf("market pair %d has incomplete values", pairIDs[i])
-		}
-		markets[strconv.Itoa(pairIDs[i])] = pair
+	if !completePair(pair) {
+		return marketservices.Pairs{}, fmt.Errorf("market pair %d has incomplete values", pairID)
 	}
-
-	return markets, nil
+	return pair, nil
 }
 
 func completePair(pair marketservices.Pairs) bool {

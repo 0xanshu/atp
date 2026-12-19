@@ -12,12 +12,33 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-func TestDecodeRedisPairsRejectsMissingExpectedPair(t *testing.T) {
-	firstPair := `{"pool":{"market_1_pool":"1.000","market_2_pool":"2.000"},"percentages":{"m1_n1":"1","m1_n2":"2","m2_n1":"3","m2_n2":"4"}}`
-
-	_, err := decodeRedisPairs([]int{1, 2}, []interface{}{firstPair, nil})
+func TestMarketPairFromHashRejectsIncompleteHash(t *testing.T) {
+	_, err := marketPairFromHash(1, map[string]string{
+		"market_1_pool": "1.000",
+		"market_2_pool": "2.000",
+		"m1_n1":         "1",
+		"m1_n2":         "2",
+		"m2_n1":         "3",
+	})
 	if err == nil {
-		t.Fatal("decodeRedisPairs() accepted a missing cache entry")
+		t.Fatal("marketPairFromHash() accepted an incomplete market pair")
+	}
+}
+
+func TestMarketPairFromHashReadsHashFields(t *testing.T) {
+	pair, err := marketPairFromHash(1, map[string]string{
+		"market_1_pool": "123.450",
+		"market_2_pool": "0.025",
+		"m1_n1":         "25",
+		"m1_n2":         "75",
+		"m2_n1":         "30",
+		"m2_n2":         "70",
+	})
+	if err != nil {
+		t.Fatalf("marketPairFromHash() error = %v", err)
+	}
+	if pair.Pool.Pool1 != "123.450" || pair.Percentages.M2N2 != "70" {
+		t.Fatalf("marketPairFromHash() = %+v, want pool1 123.450 and m2_n2 70", pair)
 	}
 }
 

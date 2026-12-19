@@ -3,15 +3,16 @@ package market_services
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strconv"
 
 	application "github.com/anshu/atp/apps/api"
 )
 
-// PairKeyPrefix namespaces market-pair keys in Redis.
-const PairKeyPrefix = "market:pair:"
+const (
+	// PairKeyPrefix prefixes each market pair's Redis hash key.
+	PairKeyPrefix = "market:pair:"
+)
 
 // Pool stores the decimal pool values.
 type Pool struct {
@@ -33,7 +34,7 @@ type Pairs struct {
 	Percentages Percentages `json:"percentages"`
 }
 
-// SetMarketPair stores one market pair as a JSON value in Redis.
+// SetMarketPair stores one market pair as a Redis hash.
 func SetMarketPair(ctx context.Context, app *application.App, pairID int, pair Pairs) error {
 	if app == nil || app.Redis == nil {
 		return fmt.Errorf("redis client is nil")
@@ -41,20 +42,36 @@ func SetMarketPair(ctx context.Context, app *application.App, pairID int, pair P
 	if pairID < 1 {
 		return fmt.Errorf("pair ID must be positive")
 	}
-	if pair.Pool.Pool1 == "" || pair.Pool.Pool2 == "" ||
-		pair.Percentages.M1N1 == "" || pair.Percentages.M1N2 == "" ||
-		pair.Percentages.M2N1 == "" || pair.Percentages.M2N2 == "" {
-		return fmt.Errorf("market pair is incomplete")
-	}
-
-	value, err := json.Marshal(pair)
-	if err != nil {
-		return fmt.Errorf("marshal market pair: %w", err)
+	if err := validatePair(pair); err != nil {
+		return fmt.Errorf("market pair %d: %w", pairID, err)
 	}
 
 	key := PairKeyPrefix + strconv.Itoa(pairID)
-	if err := app.Redis.Set(ctx, key, value, 0).Err(); err != nil {
+	if err := app.Redis.Del(ctx, key).Err(); err != nil {
+		return fmt.Errorf("delete market pair %d from Redis: %w", pairID, err)
+	}
+	if err := app.Redis.HSet(ctx, key, pairHashFields(pair)).Err(); err != nil {
 		return fmt.Errorf("set market pair %d in Redis: %w", pairID, err)
 	}
 	return nil
+}
+
+func validatePair(pair Pairs) error {
+	if pair.Pool.Pool1 == "" || pair.Pool.Pool2 == "" ||
+		pair.Percentages.M1N1 == "" || pair.Percentages.M1N2 == "" ||
+		pair.Percentages.M2N1 == "" || pair.Percentages.M2N2 == "" {
+		return fmt.Errorf("incomplete values")
+	}
+	return nil
+}
+
+func pairHashFields(pair Pairs) map[string]interface{} {
+	return map[string]interface{}{
+		"market_1_pool": pair.Pool.Pool1,
+		"market_2_pool": pair.Pool.Pool2,
+		"m1_n1":         pair.Percentages.M1N1,
+		"m1_n2":         pair.Percentages.M1N2,
+		"m2_n1":         pair.Percentages.M2N1,
+		"m2_n2":         pair.Percentages.M2N2,
+	}
 }

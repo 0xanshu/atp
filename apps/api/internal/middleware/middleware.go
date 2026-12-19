@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	application "github.com/anshu/atp/apps/api"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -61,6 +62,53 @@ func UserAuth(db *pgxpool.Pool) func(http.Handler) http.Handler {
 
 			ctx := context.WithValue(r.Context(), userIDKey{}, userID)
 			next.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
+}
+
+// SessionAuth checks that a request has a valid admin session.
+func SessionAuth(app *application.App) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			cookie, err := r.Cookie("better-auth.session_token")
+			if err != nil {
+				cookie, err = r.Cookie("__Secure-better-auth.session_token")
+			}
+			if err != nil {
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
+
+			token := strings.SplitN(cookie.Value, ".", 2)[0]
+			var role string
+			var expiresAt time.Time
+			err = app.DB.QueryRow(r.Context(),
+				`SELECT u.role, s."expiresAt"
+				FROM session AS s
+				JOIN "user" AS u ON s."userId" = u.id
+				WHERE s.token = $1`,
+				token,
+			).Scan(&role, &expiresAt)
+			if err != nil {
+				if errors.Is(err, pgx.ErrNoRows) {
+					http.Error(w, "unauthorized", http.StatusUnauthorized)
+					return
+				}
+				log.Printf("query admin session: %v", err)
+				http.Error(w, "database error", http.StatusInternalServerError)
+				return
+			}
+
+			if time.Now().After(expiresAt) {
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
+			if role != "admin" {
+				http.Error(w, "forbidden", http.StatusForbidden)
+				return
+			}
+
+			next.ServeHTTP(w, r)
 		})
 	}
 }

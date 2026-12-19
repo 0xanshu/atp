@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"net/http"
 	"time"
@@ -18,20 +19,26 @@ import (
 )
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatalf("config: %v", err)
+		return fmt.Errorf("config: %w", err)
 	}
 
 	db, err := database.NewPostgres(cfg.DatabaseURL)
 	if err != nil {
-		log.Fatalf("database: %v", err)
+		return fmt.Errorf("database: %w", err)
 	}
 	defer db.Close()
 
 	redisOptions, err := redis.ParseURL(cfg.RedisURL)
 	if err != nil {
-		log.Fatalf("parse Redis URL: %v", err)
+		return fmt.Errorf("parse Redis URL: %w", err)
 	}
 	rdb := redis.NewClient(redisOptions)
 	defer func() {
@@ -44,13 +51,13 @@ func main() {
 	defer cancel()
 
 	if err := database.CreateAuthSchema(ctx, db); err != nil {
-		log.Fatalf("create auth schema: %v", err)
+		return fmt.Errorf("create auth schema: %w", err)
 	}
 	if err := database.CreateAPIKeysTable(ctx, db); err != nil {
-		log.Fatalf("create api_keys table: %v", err)
+		return fmt.Errorf("create api_keys table: %w", err)
 	}
 	if err := database.CreateMarketTables(ctx, db); err != nil {
-		log.Fatalf("create market tables: %v", err)
+		return fmt.Errorf("create market tables: %w", err)
 	}
 
 	user := middleware.UserAuth(db)
@@ -72,6 +79,8 @@ func main() {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
 	})
+	admin := middleware.SessionAuth(myapp)
+	mux.Handle("/internal", admin(http.HandlerFunc(getInternalData)))
 
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
@@ -88,7 +97,15 @@ func main() {
 	}
 
 	log.Printf("api listening on %s (env=%s)", cfg.HTTPAddr, cfg.Env)
-	if err := srv.ListenAndServe(); err != nil {
-		log.Fatal(err)
+	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		return fmt.Errorf("serve API: %w", err)
+	}
+	return nil
+}
+
+func getInternalData(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if _, err := w.Write([]byte(`{"message": "hellooo"}`)); err != nil {
+		log.Printf("write internal response: %v", err)
 	}
 }
