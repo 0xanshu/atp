@@ -99,3 +99,12 @@ The API also defines these scripts, runnable from the root with `bun run --filte
 | `test` | Run Go tests with the race detector. |
 
 The shared config package provides `lint`, `typecheck`, and `test` scripts for its TypeScript sources. The `web` workspace does not define scripts yet, so its root shortcuts become useful when the app is scaffolded.
+
+## Setup order
+1. Start Postgres
+2. Start the Go API. On startup it creates the auth tables
+   (user, session, account, verification) and api_keys if they are missing.
+3. Start the web app
+
+If you change the Better Auth config, run `bun run auth:migrate` in the
+web app folder to add any extra columns.
