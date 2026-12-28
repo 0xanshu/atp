@@ -5,7 +5,7 @@ export function createAvatarCode(seed: string) {
 }
 
 export function renderAvatar(code: string) {
-  return render(decode(code), { fit: "tight" });
+  return render(decode(code), { fit: "contain" });
 }
 
 export function isSafeSvg(markup: string) {

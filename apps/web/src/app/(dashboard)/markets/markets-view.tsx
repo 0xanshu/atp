@@ -4,13 +4,13 @@ import { useState, type CSSProperties } from "react";
 import { useDashboard } from "~/components/dashboard/context";
 import { SearchIcon } from "~/components/dashboard/icons";
 import {
+  MarketTimer,
   OutcomeBar,
   StatusPill,
 } from "~/components/dashboard/market-widgets";
 import {
   CARD_CLS,
   ENTER_CLS,
-  OUTLINE_BUTTON_CLS,
   PageLayout,
   Segmented,
   formatCurrency,
@@ -18,7 +18,7 @@ import {
 import { cn } from "~/lib/utils";
 
 export function MarketsView() {
-  const { data, selectedId, openMarket } = useDashboard();
+  const { data, selectedId } = useDashboard();
   const [query, setQuery] = useState("");
   const [sport, setSport] = useState<
     "all" | "Football" | "Basketball" | "Baseball"
@@ -95,38 +95,40 @@ export function MarketsView() {
                   key={m.id}
                   className={cn(
                     CARD_CLS,
+                    "gap-4 transition-colors duration-150 hover:border-[var(--ad-border-strong)]",
                     selectedId === m.id && "border-[var(--ad-accent)]",
                   )}
                 >
-                  <div className="flex items-center justify-between gap-2.5">
+                  <div className="flex items-center justify-between gap-3">
                     <span className="text-[13px] font-semibold">{m.name}</span>
                     <StatusPill status={m.status} />
                   </div>
-                  <div className="flex items-center justify-between gap-2.5 text-[12px] text-[var(--ad-text-2)]">
-                    <span>{m.outcomeA.label}</span>
-                    <span className="text-right">{m.outcomeB.label}</span>
-                  </div>
-                  <OutcomeBar
-                    outcomeA={m.outcomeA}
-                    outcomeB={m.outcomeB}
-                    showLabels
-                    className="h-[26px] rounded-lg text-[12px] font-semibold text-white tabular-nums"
-                  />
-                  <div className="flex items-center justify-between gap-2.5">
-                    <span className="text-[12.5px] text-[var(--ad-text-2)]">
-                      Total pool:{" "}
-                      <strong className="text-[var(--ad-text)] tabular-nums">
+
+                  <div className="flex items-end justify-between gap-3">
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[10.5px] font-medium tracking-[0.08em] text-[var(--ad-text-3)] uppercase">
+                        Total pool
+                      </span>
+                      <span className="text-[24px] leading-none font-semibold tracking-[-0.02em] text-[var(--ad-text)] tabular-nums">
                         {formatCurrency(m.totalPool)}
-                      </strong>
-                    </span>
-                    <button
-                      type="button"
-                      className={OUTLINE_BUTTON_CLS}
-                      aria-pressed={selectedId === m.id}
-                      onClick={() => openMarket(m.id)}
-                    >
-                      Details
-                    </button>
+                      </span>
+                    </div>
+                    <MarketTimer minutes={m.closesInMinutes} />
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2.5 text-[12.5px] font-medium text-[var(--ad-text)]">
+                      <span className="truncate">{m.outcomeA.label}</span>
+                      <span className="truncate text-right">
+                        {m.outcomeB.label}
+                      </span>
+                    </div>
+                    <OutcomeBar
+                      outcomeA={m.outcomeA}
+                      outcomeB={m.outcomeB}
+                      showLabels
+                      className="h-8 rounded-lg text-[12px] font-semibold text-black tabular-nums"
+                    />
                   </div>
                 </article>
               ))}

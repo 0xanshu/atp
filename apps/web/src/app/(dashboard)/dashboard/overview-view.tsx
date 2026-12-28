@@ -12,7 +12,7 @@ import {
   TrophyIcon,
   VolumeIcon,
 } from "~/components/dashboard/icons";
-import { MarketRow } from "~/components/dashboard/market-widgets";
+import { GameRow } from "~/components/dashboard/market-widgets";
 import { Digits } from "~/components/dashboard/number-animation";
 import {
   CARD_CLS,
@@ -32,8 +32,16 @@ const KPI_ICONS: Record<AtpKpiIcon, typeof VolumeIcon> = {
 };
 
 export function OverviewView() {
-  const { data, selectedId, openMarket } = useDashboard();
+  const { data } = useDashboard();
   const id = useId();
+  const gameGroups = data.markets.reduce<
+    { game: string; markets: typeof data.markets }[]
+  >((groups, market) => {
+    const last = groups[groups.length - 1];
+    if (last?.game === market.game) last.markets.push(market);
+    else groups.push({ game: market.game, markets: [market] });
+    return groups;
+  }, []);
   const [range, setRange] = useState(
     () =>
       data.ranges.find((r) => r.id === "week")?.id ??
@@ -74,7 +82,7 @@ export function OverviewView() {
         ))}
       </ul>
 
-      <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-3.5 max-[1180px]:grid-cols-1 min-[1181px]:min-h-0 min-[1181px]:flex-1">
+      <div className="grid grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)] gap-3.5 max-[1180px]:grid-cols-1 min-[1181px]:min-h-0 min-[1181px]:flex-1">
         <section
           className={cn(
             "flex flex-col overflow-hidden rounded-xl border border-[var(--ad-border)] bg-[var(--ad-surface-2)] min-[1181px]:min-h-0",
@@ -96,13 +104,8 @@ export function OverviewView() {
             </Link>
           </header>
           <ul className="min-h-0 flex-1 overflow-y-auto">
-            {data.markets.map((m) => (
-              <MarketRow
-                key={m.id}
-                market={m}
-                selected={selectedId === m.id}
-                onOpen={openMarket}
-              />
+            {gameGroups.map((g) => (
+              <GameRow key={g.game} game={g.game} markets={g.markets} />
             ))}
           </ul>
         </section>
