@@ -1,4 +1,3 @@
-// Package config loads the API's runtime configuration from the environment.
 package config
 
 import (
@@ -7,7 +6,7 @@ import (
 	"github.com/caarlos0/env/v11"
 )
 
-// Config holds the settings required to run the API.
+// holds the settings required to run the API.
 type Config struct {
 	Env         string `env:"APP_ENV" envDefault:"development"`
 	DatabaseURL string `env:"DATABASE_URL,required"`
@@ -16,8 +15,7 @@ type Config struct {
 	HTTPAddr    string `env:"HTTP_ADDR" envDefault:":8080"`
 }
 
-// Load reads configuration from the environment, returning an error if a
-// required variable is missing or invalid.
+// load up env variables, gives out error for any missing one
 func Load() (*Config, error) {
 	cfg := &Config{}
 	if err := env.Parse(cfg); err != nil {

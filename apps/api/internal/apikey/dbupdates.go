@@ -1,4 +1,3 @@
-// Package apikey handles API key generation and storage.
 package apikey
 
 import (
@@ -9,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Dbupdate defines the database operations required for API keys.
+// defines the database operations required for API keys.
 type Dbupdate interface {
 	GetActiveKey(ctx context.Context, userID string) (*APIKey, error)
 	CreateKey(ctx context.Context, key APIKey, keyHash string) error
@@ -17,19 +16,19 @@ type Dbupdate interface {
 	//ValidateKey(ctx context.Context, keyHash string) (bool, error)
 }
 
-// PostgresRepository implements API key storage using PostgreSQL.
+// implements API key storage using PostgreSQL.
 type PostgresRepository struct {
 	db *pgxpool.Pool
 }
 
-// NewPostgresRepository creates a new PostgreSQL API key repository.
+// creates a new PostgreSQL API key repository.
 func NewPostgresRepository(db *pgxpool.Pool) *PostgresRepository {
 	return &PostgresRepository{
 		db: db,
 	}
 }
 
-// GetActiveKey retrieves the active API key for a user.
+// retrieves the active API key for a user.
 func (r *PostgresRepository) GetActiveKey(ctx context.Context, userID string) (*APIKey, error) {
 	var key APIKey
 
@@ -38,7 +37,7 @@ func (r *PostgresRepository) GetActiveKey(ctx context.Context, userID string) (*
         FROM api_keys
         WHERE user_id = $1 AND revoked_at IS NULL
         LIMIT 1`, userID).Scan(
-		&key.UserID, //$1 qparams
+		&key.UserID,
 		&key.Name,
 		&key.KeyPrefix,
 		&key.CreatedAt,
@@ -56,7 +55,7 @@ func (r *PostgresRepository) GetActiveKey(ctx context.Context, userID string) (*
 	return &key, nil
 }
 
-// CreateKey stores a new API key for a user.
+// stores a new API key for a user.
 func (r *PostgresRepository) CreateKey(ctx context.Context, key APIKey, keyHash string) error {
 	_, err := r.db.Exec(ctx,
 		`INSERT INTO api_keys (user_id, name, key_prefix, key_hash, created_at)
@@ -80,7 +79,7 @@ func (r *PostgresRepository) CreateKey(ctx context.Context, key APIKey, keyHash 
 	return nil
 }
 
-// RevokeKey revokes the user's active API key.
+// revokes the user's active API key.
 func (r *PostgresRepository) RevokeKey(ctx context.Context, userID string) error {
 	_, err := r.db.Exec(ctx,
 		`UPDATE api_keys
