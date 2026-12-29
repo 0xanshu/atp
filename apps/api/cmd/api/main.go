@@ -7,11 +7,11 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/anshu/atp/apps/api/internal/apikey"
-	"github.com/anshu/atp/apps/api/internal/config"
-	"github.com/anshu/atp/apps/api/internal/database"
-	"github.com/anshu/atp/apps/api/internal/games"
-	"github.com/anshu/atp/apps/api/internal/middleware"
+	"github.com/0xanshu/atp/apps/api/internal/apikey"
+	"github.com/0xanshu/atp/apps/api/internal/config"
+	"github.com/0xanshu/atp/apps/api/internal/database"
+	"github.com/0xanshu/atp/apps/api/internal/games"
+	"github.com/0xanshu/atp/apps/api/internal/middleware"
 	"github.com/rs/cors"
 )
 
