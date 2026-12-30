@@ -18,6 +18,7 @@ func (h *Handler) ListGames(w http.ResponseWriter, r *http.Request) {
 	result, err := h.store.List(r.Context())
 	if err != nil {
 		http.Error(w, "failed to get games", http.StatusInternalServerError)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")

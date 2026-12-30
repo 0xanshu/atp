@@ -48,12 +48,16 @@ type GamesResponse = {
   games: ApiGame[];
 };
 
+function isMarketOpen(market: ApiMarket, now: number): boolean {
+  return Date.parse(market.closes_at) > now;
+}
+
 function marketStatus(market: ApiMarket): AtpMarketStatus {
   return { kind: market.total_pool >= 3000 ? "hot" : "live" };
 }
 
-function minutesUntil(closesAt: string): number {
-  const ms = new Date(closesAt).getTime() - Date.now();
+function minutesUntil(closesAt: string, now: number): number {
+  const ms = Date.parse(closesAt) - now;
   return Math.max(0, Math.round(ms / 60_000));
 }
 
@@ -63,6 +67,7 @@ export function MarketsView() {
     "all" | "Football" | "Basketball" | "Baseball"
   >("all");
   const [games, setGames] = useState<ApiGame[]>([]);
+  const [now, setNow] = useState(() => Date.now());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -79,6 +84,7 @@ export function MarketsView() {
         throw new Error(`Failed to load games (${response.status})`);
       }
       const payload = (await response.json()) as GamesResponse;
+      setNow(Date.now());
       setGames(payload.games ?? []);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
@@ -94,8 +100,21 @@ export function MarketsView() {
     return () => controller.abort();
   }, [getGames]);
 
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setNow(Date.now());
+    }, 1_000);
+    return () => window.clearInterval(id);
+  }, []);
+
   const q = query.trim().toLowerCase();
-  const visibleGames = games
+  const openGames = games
+    .map((g) => ({
+      ...g,
+      markets: g.markets.filter((m) => isMarketOpen(m, now)),
+    }))
+    .filter((g) => g.markets.length > 0);
+  const visibleGames = openGames
     .filter((g) => sport === "all" || g.sport === sport)
     .map((g) => ({
       ...g,
@@ -174,7 +193,7 @@ export function MarketsView() {
         </div>
       ) : visibleGames.length === 0 ? (
         <div className="rounded-xl border border-dashed border-[var(--ad-border-strong)] p-7 text-center text-[13px] text-[var(--ad-text-3)]">
-          {games.length === 0
+          {openGames.length === 0
             ? "No open markets right now."
             : "No markets match your filters."}
         </div>
@@ -216,7 +235,7 @@ export function MarketsView() {
                           {formatCurrency(m.total_pool)}
                         </span>
                       </div>
-                      <MarketTimer minutes={minutesUntil(m.closes_at)} />
+                      <MarketTimer minutes={minutesUntil(m.closes_at, now)} />
                     </div>
 
                     <div className="flex flex-col gap-2">
