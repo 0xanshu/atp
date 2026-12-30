@@ -46,6 +46,7 @@ func main() {
 	mux.Handle("POST /api/keys", user(http.HandlerFunc(apiHandler.CreateKey)))
 	mux.Handle("GET /api/keys", user(http.HandlerFunc(apiHandler.GetKey)))
 	mux.Handle("DELETE /api/keys", user(http.HandlerFunc(apiHandler.RevokeKey)))
+	mux.HandleFunc("GET /v1/ping", apiHandler.Ping)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))

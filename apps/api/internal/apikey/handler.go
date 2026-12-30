@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/0xanshu/atp/apps/api/internal/middleware"
 )
@@ -105,4 +106,36 @@ func (h *Handler) RevokeKey(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// Ping handles API key ping requests.
+func (h *Handler) Ping(w http.ResponseWriter, r *http.Request) {
+	authHeader := r.Header.Get("Authorization")
+
+	if !strings.HasPrefix(authHeader, "Bearer ") {
+		http.Error(w, "missing API key", http.StatusUnauthorized)
+		return
+	}
+
+	secret := strings.TrimPrefix(authHeader, "Bearer ")
+
+	valid, err := h.service.Ping(r.Context(), secret)
+	if err != nil {
+		http.Error(w, "failed to validate API key", http.StatusInternalServerError)
+		return
+	}
+
+	if !valid {
+		http.Error(w, "invalid API key", http.StatusUnauthorized)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+
+	if err := json.NewEncoder(w).Encode(map[string]string{
+		"status": "pong",
+	}); err != nil {
+		return
+	}
 }
