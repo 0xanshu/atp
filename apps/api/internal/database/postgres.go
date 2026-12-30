@@ -70,6 +70,34 @@ func CreateAPIKeysTable(ctx context.Context, db *pgxpool.Pool) error {
 	return nil
 }
 
+// CreateMarketTables creates the market pool and percentage tables if missing.
+func CreateMarketTables(ctx context.Context, db *pgxpool.Pool) error {
+	poolQuery := `
+	CREATE TABLE IF NOT EXISTS market_pool (
+		pair_id int PRIMARY KEY,
+		market_1_pool decimal(18,3) NOT NULL,
+		market_2_pool decimal(18,3) NOT NULL,
+		updated_at timestamp
+	);`
+	if _, err := db.Exec(ctx, poolQuery); err != nil {
+		return fmt.Errorf("create market_pool table: %w", err)
+	}
+
+	probabilityQuery := `
+	CREATE TABLE IF NOT EXISTS market_prob (
+		pair_id int PRIMARY KEY,
+		m1_n1 int,
+		m1_n2 int,
+		m2_n1 int,
+		m2_n2 int,
+		updated_at timestamp
+	);`
+	if _, err := db.Exec(ctx, probabilityQuery); err != nil {
+		return fmt.Errorf("create market_prob table: %w", err)
+	}
+	return nil
+}
+
 // CreateAuthSchema creates the Better Auth tables if they do not exist,
 // so the API can start on a fresh database.
 func CreateAuthSchema(ctx context.Context, db *pgxpool.Pool) error {
