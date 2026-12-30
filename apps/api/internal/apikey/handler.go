@@ -6,22 +6,19 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/anshu/atp/apps/api/internal/middleware"
+	"github.com/0xanshu/atp/apps/api/internal/middleware"
 )
 
-// Handler handles HTTP requests related to API keys.
 type Handler struct {
 	service *Service
 }
 
-// NewHandler creates a new API key HTTP handler.
 func NewHandler(service *Service) *Handler {
 	return &Handler{
 		service: service,
 	}
 }
 
-// CreateKey handles requests to create an API key.
 func (h *Handler) CreateKey(w http.ResponseWriter, r *http.Request) {
 	//userID := "KP6DaVDs7zqJn0CO91scrP6uSp1rHRNz"
 	userID, ok := middleware.UserID(r.Context())
@@ -63,7 +60,7 @@ func (h *Handler) CreateKey(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// GetKey handles requests to fetch the user's active API key.
+// fetch the user's active API key.
 func (h *Handler) GetKey(w http.ResponseWriter, r *http.Request) {
 	//userID:="KP6DaVDs7zqJn0CO91scrP6uSp1rHRNz"
 	userID, ok := middleware.UserID(r.Context())
@@ -92,7 +89,7 @@ func (h *Handler) GetKey(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// RevokeKey handles requests to revoke an API key.
+// revoke an API key.
 func (h *Handler) RevokeKey(w http.ResponseWriter, r *http.Request) {
 	//userID := "KP6DaVDs7zqJn0CO91scrP6uSp1rHRNz"
 	userID, ok := middleware.UserID(r.Context())

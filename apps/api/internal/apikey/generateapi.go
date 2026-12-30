@@ -1,4 +1,3 @@
-// Package apikey handles API key generation and storage.
 package apikey
 
 import (
@@ -11,7 +10,6 @@ import (
 	"time"
 )
 
-// APIKey represents an API key stored in the database.
 type APIKey struct {
 	UserID     string     `json:"-"`
 	Name       string     `json:"name"`
@@ -26,7 +24,6 @@ type CreateKeyRequest struct {
 	Name string `json:"name"`
 }
 
-// CreateKeyResponse contains the result of API key creation.
 type CreateKeyResponse struct {
 	APIKey APIKey `json:"api_key"`
 	// #nosec G117 -- API key secret is intentionally returned once during creation.
@@ -53,10 +50,8 @@ func hashing(secret string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// ErrKeyAlreadyExists indicates that a user already has an active API key.
 var ErrKeyAlreadyExists = errors.New("user already has an active API key")
 
-// ErrInvalidName indicates that the API key name is empty or whitespace-only.
 var ErrInvalidName = errors.New("name needed")
 
 // Service handles API key business logic.
@@ -64,7 +59,6 @@ type Service struct {
 	repo Dbupdate
 }
 
-// NewService creates a new API key service.
 func NewService(repo Dbupdate) *Service {
 	return &Service{
 		repo: repo,
@@ -106,12 +100,12 @@ func (s *Service) CreateKey(ctx context.Context, userID, name string) (*CreateKe
 	return &CreateKeyResponse{APIKey: key, Secret: secret}, nil
 }
 
-// GetActiveKey retrieves the user's existing active API key.
+// retrieving user's existing active API key.
 func (s *Service) GetActiveKey(ctx context.Context, userID string) (*APIKey, error) {
 	return s.repo.GetActiveKey(ctx, userID)
 }
 
-// RevokeKey revokes the user's active API key.
+// revokeing user's active API key.
 func (s *Service) RevokeKey(ctx context.Context, userID string) error {
 	return s.repo.RevokeKey(ctx, userID)
 }

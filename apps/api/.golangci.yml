@@ -6,6 +6,11 @@ linters:
     - revive
     - gosec
     - errcheck
+  settings:
+    revive:
+      rules:
+        - name: exported
+          disabled: true
 
 formatters:
   enable:

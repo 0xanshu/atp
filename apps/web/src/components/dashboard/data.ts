@@ -37,8 +37,9 @@ export type AtpMarketStatus = {
   kind: "live" | "hot" | "settled";
 };
 
-export type AtpMarketItem = DashboardMarket & {
+export type AtpMarketItem = Omit<DashboardMarket, "closesInMinutes"> & {
   id: string;
+  closesInMinutes: number;
   game: string;
   sport: "Football" | "Basketball" | "Baseball";
   status: AtpMarketStatus;
@@ -74,6 +75,7 @@ export function buildAtpDashboardData(
       return {
         ...m,
         id,
+        closesInMinutes: m.closesInMinutes ?? 90,
         game: g.game,
         sport,
         status: { kind: statusKind },

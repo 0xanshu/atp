@@ -92,12 +92,11 @@ export function Dashboard({ data, user, children }: DashboardProps) {
   const pathname = usePathname();
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [rootRef, width] = useContainerWidth();
-  const firstMarket = data.markets[0]?.id ?? "";
-  const [selectedId, setSelectedId] = useState(firstMarket);
-  const [shownId, setShownId] = useState(firstMarket);
+  const [selectedId, setSelectedId] = useState("");
+  const [shownId, setShownId] = useState("");
   const [phase, setPhase] = useState<Phase>("in");
   const [panelOpen, setPanelOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const [navOpen, setNavOpen] = useState(false);
   const [accent, setAccent] = useState<DashboardAccent>("amber");
   const [booted, setBooted] = useState(false);

@@ -3,6 +3,7 @@ export type DashboardMarket = {
   outcomeA: { label: string; percent: number };
   outcomeB: { label: string; percent: number };
   totalPool: number;
+  closesInMinutes?: number;
 };
 
 export type DashboardGame = {
@@ -20,12 +21,14 @@ export const dashboardGames: DashboardGame[] = [
         outcomeA: { label: "Arsenal", percent: 9 },
         outcomeB: { label: "Chelsea", percent: 91 },
         totalPool: 1013,
+        closesInMinutes: 103,
       },
       {
         name: "Market 2",
-        outcomeA: { label: "Over 2.5 goals", percent: 48 },
-        outcomeB: { label: "Under 2.5 goals", percent: 52 },
+        outcomeA: { label: "Arsenal", percent: 48 },
+        outcomeB: { label: "Chelsea", percent: 52 },
         totalPool: 2001,
+        closesInMinutes: 171,
       },
     ],
   },
@@ -37,12 +40,14 @@ export const dashboardGames: DashboardGame[] = [
         outcomeA: { label: "Lakers", percent: 63 },
         outcomeB: { label: "Celtics", percent: 37 },
         totalPool: 4820,
+        closesInMinutes: 38,
       },
       {
         name: "Market 2",
-        outcomeA: { label: "Over 210 points", percent: 55 },
-        outcomeB: { label: "Under 210 points", percent: 45 },
+        outcomeA: { label: "Lakers", percent: 55 },
+        outcomeB: { label: "Celtics", percent: 45 },
         totalPool: 1290,
+        closesInMinutes: 84,
       },
     ],
   },
@@ -54,12 +59,14 @@ export const dashboardGames: DashboardGame[] = [
         outcomeA: { label: "Yankees", percent: 41 },
         outcomeB: { label: "Red Sox", percent: 59 },
         totalPool: 764,
+        closesInMinutes: 212,
       },
       {
         name: "Market 2",
-        outcomeA: { label: "Over 8.5 runs", percent: 72 },
-        outcomeB: { label: "Under 8.5 runs", percent: 28 },
+        outcomeA: { label: "Yankees", percent: 72 },
+        outcomeB: { label: "Red Sox", percent: 28 },
         totalPool: 3120,
+        closesInMinutes: 56,
       },
     ],
   },

@@ -7,10 +7,11 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/anshu/atp/apps/api/internal/apikey"
-	"github.com/anshu/atp/apps/api/internal/config"
-	"github.com/anshu/atp/apps/api/internal/database"
-	"github.com/anshu/atp/apps/api/internal/middleware"
+	"github.com/0xanshu/atp/apps/api/internal/apikey"
+	"github.com/0xanshu/atp/apps/api/internal/config"
+	"github.com/0xanshu/atp/apps/api/internal/database"
+	"github.com/0xanshu/atp/apps/api/internal/games"
+	"github.com/0xanshu/atp/apps/api/internal/middleware"
 	"github.com/rs/cors"
 )
 
@@ -39,17 +40,21 @@ func main() {
 	user := middleware.UserAuth(db)
 	dbupdate := apikey.NewPostgresRepository(db)
 	service := apikey.NewService(dbupdate)
-	handler := apikey.NewHandler(service)
+	apiHandler := apikey.NewHandler(service)
 
 	mux := http.NewServeMux()
-	mux.Handle("POST /api/keys", user(http.HandlerFunc(handler.CreateKey)))
-	mux.Handle("GET /api/keys", user(http.HandlerFunc(handler.GetKey)))
-	mux.Handle("DELETE /api/keys", user(http.HandlerFunc(handler.RevokeKey)))
-	mux.HandleFunc("GET /v1/ping", handler.Ping)
+	mux.Handle("POST /api/keys", user(http.HandlerFunc(apiHandler.CreateKey)))
+	mux.Handle("GET /api/keys", user(http.HandlerFunc(apiHandler.GetKey)))
+	mux.Handle("DELETE /api/keys", user(http.HandlerFunc(apiHandler.RevokeKey)))
+	mux.HandleFunc("GET /v1/ping", apiHandler.Ping)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
 	})
+
+	// games api routes
+	gamesHandler := games.NewHandler(games.NewMemoryStore())
+	mux.Handle("GET /v1/games", user(http.HandlerFunc(gamesHandler.ListGames)))
 
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
