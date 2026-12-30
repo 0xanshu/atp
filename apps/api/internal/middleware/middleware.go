@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -33,20 +34,16 @@ func DummyUser(userID string) func(http.Handler) http.Handler {
 func RateLimit(tb *limiter.TokenBucketLimiter) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			userID, ok := UserID(r.Context())
-			if !ok {
-				http.Error(w, "unauthorized", http.StatusUnauthorized)
-				return
-			}
+			key := clientKey(r)
 
-			allowed, tokensleft, err := tb.Allow(r.Context(), userID)
+			allowed, tokensleft, err := tb.Allow(r.Context(), key)
 			if err != nil {
 				log.Printf("rate limiter unavailable: %v", err)
 				next.ServeHTTP(w, r)
 				return
 			}
 
-			w.Header().Set("X-RateLimit-Limit", fmt.Sprintf("%d", tb.Capacity))
+			w.Header().Set("X-RateLimit-Limit", fmt.Sprintf("%d", tb.Capacity)) //dont know if to give user this too
 			w.Header().Set("X-RateLimit-Remaining", fmt.Sprintf("%.2f", tokensleft))
 
 			if !allowed {
@@ -65,6 +62,31 @@ func RateLimit(tb *limiter.TokenBucketLimiter) func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+func clientKey(r *http.Request) string {
+	// Use raw API key if sent
+	apiKey := strings.TrimSpace(r.Header.Get("X-API-Key"))
+	if apiKey != "" {
+		return "key:" + apiKey
+	}
+	authHeader := strings.TrimSpace(r.Header.Get("Authorization"))
+	if strings.HasPrefix(authHeader, "Bearer ") {
+		return "key:" + strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
+	}
+
+	// Otherwise fall back to ip addr
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+		ip := strings.TrimSpace(strings.SplitN(xff, ",", 2)[0])
+		if ip != "" {
+			return "ip:" + ip
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err == nil && host != "" {
+		return "ip:" + host
+	}
+	return "ip:" + r.RemoteAddr
 }
 
 // UserID returns the signed-in user's ID stored by UserAuth.

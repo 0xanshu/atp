@@ -68,6 +68,9 @@ func run() error {
 	ratelimit := middleware.RateLimit(tb)
 
 	user := middleware.UserAuth(db)
+	if cfg.Env != "production" {
+		user = middleware.DummyUser("test-user")
+	}
 	dbupdate := apikey.NewPostgresRepository(db)
 	service := apikey.NewService(dbupdate)
 	apiHandler := apikey.NewHandler(service)
@@ -81,28 +84,26 @@ func run() error {
 	mux.Handle("POST /api/keys", user(http.HandlerFunc(apiHandler.CreateKey)))
 	mux.Handle("GET /api/keys", user(http.HandlerFunc(apiHandler.GetKey)))
 	mux.Handle("DELETE /api/keys", user(http.HandlerFunc(apiHandler.RevokeKey)))
+
 	gamesHandler := games.NewHandler(games.NewMemoryStore())
 	mux.Handle("GET /v1/games", user(http.HandlerFunc(gamesHandler.ListGames)))
-	marketPricesHandler := ratelimit(marketprices.Handler(myapp))
-	if cfg.Env != "production" {
-		marketPricesHandler = middleware.DummyUser("test-user")(marketPricesHandler)
-	} else {
-		marketPricesHandler = user(marketPricesHandler)
-	}
-	mux.Handle("GET /market-prices-percentages", marketPricesHandler)
+	mux.Handle("GET /market-prices-percentages", ratelimit(user(marketprices.Handler(myapp))))
+
 	if cfg.Env != "production" {
 		mux.HandleFunc("DELETE /__test/rate-limit", func(w http.ResponseWriter, r *http.Request) {
-			if err := tb.Reset(r.Context(), "test-user"); err != nil {
+			if err := tb.Reset(r.Context(), "ip:127.0.0.1"); err != nil {
 				http.Error(w, "could not reset test rate limit", http.StatusInternalServerError)
 				return
 			}
 			w.WriteHeader(http.StatusNoContent)
 		})
 	}
+
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
 	})
+
 	admin := middleware.SessionAuth(myapp)
 	mux.Handle("/internal", admin(http.HandlerFunc(getInternalData)))
 
