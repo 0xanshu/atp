@@ -56,9 +56,9 @@ function marketStatus(market: ApiMarket): AtpMarketStatus {
   return { kind: market.total_pool >= 3000 ? "hot" : "live" };
 }
 
-function minutesUntil(closesAt: string, now: number): number {
+function secondsUntil(closesAt: string, now: number): number {
   const ms = Date.parse(closesAt) - now;
-  return Math.max(0, Math.round(ms / 60_000));
+  return Math.max(0, Math.ceil(ms / 1_000));
 }
 
 export function MarketsView() {
@@ -235,7 +235,7 @@ export function MarketsView() {
                           {formatCurrency(m.total_pool)}
                         </span>
                       </div>
-                      <MarketTimer minutes={minutesUntil(m.closes_at, now)} />
+                      <MarketTimer seconds={secondsUntil(m.closes_at, now)} />
                     </div>
 
                     <div className="flex flex-col gap-2">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { type CSSProperties, type ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import type { AtpMarketItem, AtpMarketStatus } from "./data";
 import { ActivityIcon, CheckIcon, ClockIcon, VolumeIcon } from "./icons";
@@ -38,17 +38,8 @@ export function StatusPill({ status }: { status: AtpMarketStatus }) {
   );
 }
 
-export function MarketTimer({ minutes }: { minutes: number }) {
-  const [secondsLeft, setSecondsLeft] = useState(() =>
-    Math.max(0, Math.round(minutes * 60)),
-  );
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setSecondsLeft((s) => (s > 0 ? s - 1 : 0));
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, []);
+export function MarketTimer({ seconds }: { seconds: number }) {
+  const secondsLeft = Math.max(0, Math.ceil(seconds));
 
   const h = Math.floor(secondsLeft / 3600);
   const m = Math.floor((secondsLeft % 3600) / 60);
@@ -59,7 +50,11 @@ export function MarketTimer({ minutes }: { minutes: number }) {
   return (
     <span
       role="timer"
-      aria-label={closed ? "Market closed" : `Closes in ${h} hours ${m} minutes`}
+      aria-label={
+        closed
+          ? "Market closed"
+          : `Closes in ${h} hours ${m} minutes ${s} seconds`
+      }
       className={cn(
         "inline-flex flex-none items-center gap-1.5 rounded-full border border-[var(--ad-border)] bg-[var(--ad-surface)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--ad-text-2)] tabular-nums",
         closed && "text-[var(--ad-text-3)]",
