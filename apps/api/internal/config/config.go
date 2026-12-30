@@ -6,16 +6,17 @@ import (
 	"github.com/caarlos0/env/v11"
 )
 
-// holds the settings required to run the API.
+// Config holds the settings required to run the API.
 type Config struct {
-	Env         string `env:"APP_ENV" envDefault:"development"`
-	DatabaseURL string `env:"DATABASE_URL,required"`
-	RedisURL    string `env:"REDIS_URL,required"`
-	LedgerURL   string `env:"LEDGER_URL" envDefault:"http://localhost:3068"`
-	HTTPAddr    string `env:"HTTP_ADDR" envDefault:":8080"`
+	Env              string `env:"APP_ENV" envDefault:"development"`
+	DatabaseURL      string `env:"DATABASE_URL,required"`
+	RedisURL         string `env:"REDIS_URL,required"`
+	LedgerURL        string `env:"LEDGER_URL" envDefault:"http://localhost:3068"`
+	HTTPAddr         string `env:"HTTP_ADDR" envDefault:":8080"`
+	AllowedWebOrigin string `env:"ALLOWED_WEB_ORIGIN" envDefault:"http://localhost:3000"`
 }
 
-// load up env variables, gives out error for any missing one
+// Load reads and validates API environment variables.
 func Load() (*Config, error) {
 	cfg := &Config{}
 	if err := env.Parse(cfg); err != nil {
