@@ -1,4 +1,4 @@
-module github.com/anshu/atp/apps/api
+module github.com/0xanshu/atp/apps/api
 
 go 1.26.4
 

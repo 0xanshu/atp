@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	application "github.com/anshu/atp/apps/api"
-	"github.com/anshu/atp/apps/api/internal/limiter"
+	application "github.com/0xanshu/atp/apps/api"
+	"github.com/0xanshu/atp/apps/api/internal/limiter"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )

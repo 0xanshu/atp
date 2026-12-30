@@ -7,8 +7,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	application "github.com/anshu/atp/apps/api"
-	marketservices "github.com/anshu/atp/apps/api/internal/market_service"
+	application "github.com/0xanshu/atp/apps/api"
+	marketservices "github.com/0xanshu/atp/apps/api/internal/market_service"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 

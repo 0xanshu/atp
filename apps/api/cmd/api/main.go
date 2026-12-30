@@ -8,13 +8,14 @@ import (
 	"net/http"
 	"time"
 
-	application "github.com/anshu/atp/apps/api"
-	"github.com/anshu/atp/apps/api/internal/apikey"
-	"github.com/anshu/atp/apps/api/internal/config"
-	"github.com/anshu/atp/apps/api/internal/database"
-	"github.com/anshu/atp/apps/api/internal/limiter"
-	"github.com/anshu/atp/apps/api/internal/middleware"
-	marketprices "github.com/anshu/atp/apps/api/market_prices_percentages"
+	application "github.com/0xanshu/atp/apps/api"
+	"github.com/0xanshu/atp/apps/api/internal/apikey"
+	"github.com/0xanshu/atp/apps/api/internal/config"
+	"github.com/0xanshu/atp/apps/api/internal/database"
+	"github.com/0xanshu/atp/apps/api/internal/games"
+	"github.com/0xanshu/atp/apps/api/internal/limiter"
+	"github.com/0xanshu/atp/apps/api/internal/middleware"
+	marketprices "github.com/0xanshu/atp/apps/api/market_prices_percentages"
 	"github.com/redis/go-redis/v9"
 	"github.com/rs/cors"
 )
@@ -69,7 +70,7 @@ func run() error {
 	user := middleware.UserAuth(db)
 	dbupdate := apikey.NewPostgresRepository(db)
 	service := apikey.NewService(dbupdate)
-	handler := apikey.NewHandler(service)
+	apiHandler := apikey.NewHandler(service)
 
 	myapp := &application.App{
 		DB:    db,
@@ -77,9 +78,11 @@ func run() error {
 	}
 
 	mux := http.NewServeMux()
-	mux.Handle("POST /api/keys", user(http.HandlerFunc(handler.CreateKey)))
-	mux.Handle("GET /api/keys", user(http.HandlerFunc(handler.GetKey)))
-	mux.Handle("DELETE /api/keys", user(http.HandlerFunc(handler.RevokeKey)))
+	mux.Handle("POST /api/keys", user(http.HandlerFunc(apiHandler.CreateKey)))
+	mux.Handle("GET /api/keys", user(http.HandlerFunc(apiHandler.GetKey)))
+	mux.Handle("DELETE /api/keys", user(http.HandlerFunc(apiHandler.RevokeKey)))
+	gamesHandler := games.NewHandler(games.NewMemoryStore())
+	mux.Handle("GET /v1/games", user(http.HandlerFunc(gamesHandler.ListGames)))
 	marketPricesHandler := ratelimit(marketprices.Handler(myapp))
 	if cfg.Env != "production" {
 		marketPricesHandler = middleware.DummyUser("test-user")(marketPricesHandler)
