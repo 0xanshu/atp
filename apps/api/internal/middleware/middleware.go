@@ -65,23 +65,14 @@ func RateLimit(tb *limiter.TokenBucketLimiter) func(http.Handler) http.Handler {
 }
 
 func clientKey(r *http.Request) string {
-	// Use raw API key if sent
-	apiKey := strings.TrimSpace(r.Header.Get("X-API-Key"))
-	if apiKey != "" {
-		return "key:" + apiKey
-	}
-	authHeader := strings.TrimSpace(r.Header.Get("Authorization"))
-	if strings.HasPrefix(authHeader, "Bearer ") {
-		return "key:" + strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
-	}
-
-	// Otherwise fall back to ip addr
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		ip := strings.TrimSpace(strings.SplitN(xff, ",", 2)[0])
-		if ip != "" {
-			return "ip:" + ip
+	// If production
+	// the connection IP rather than a session-derived user ID.
+	if r.Context().Value(userIDKey{}) != nil {
+		if userID, ok := UserID(r.Context()); ok {
+			return "user:" + userID
 		}
 	}
+
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err == nil && host != "" {
 		return "ip:" + host
