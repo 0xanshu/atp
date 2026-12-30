@@ -116,6 +116,17 @@ func (s *Service) RevokeKey(ctx context.Context, userID string) error {
 	return s.repo.RevokeKey(ctx, userID)
 }
 
+// Ping validates an API key and records its usage.
+func (s *Service) Ping(ctx context.Context, secret string) (bool, error) {
+	if secret == "" {
+		return false, nil
+	}
+
+	keyHash := hashing(secret)
+
+	return s.repo.ValidateKey(ctx, keyHash)
+}
+
 // get user info then check conditions
 // generate the secret and create api key record
 // hash and save key

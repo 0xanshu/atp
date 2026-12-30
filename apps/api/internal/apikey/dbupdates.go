@@ -14,7 +14,7 @@ type Dbupdate interface {
 	GetActiveKey(ctx context.Context, userID string) (*APIKey, error)
 	CreateKey(ctx context.Context, key APIKey, keyHash string) error
 	RevokeKey(ctx context.Context, userID string) error
-	//ValidateKey(ctx context.Context, keyHash string) (bool, error)
+	ValidateKey(ctx context.Context, keyHash string) (bool, error)
 }
 
 // PostgresRepository implements API key storage using PostgreSQL.
@@ -92,9 +92,23 @@ func (r *PostgresRepository) RevokeKey(ctx context.Context, userID string) error
 	return err
 }
 
-//func(r *PostgresRepository) ValidateKey(ctx context.Context, keyHash string) (bool, error){
-//  result, err:= r.db.Exec(ctx,
-//             ``,keyhash)
-//
-//  return false , err
-//}
+// ValidateKey validates the API key and updates its last used time.
+func (r *PostgresRepository) ValidateKey(ctx context.Context, keyHash string) (bool, error) {
+	var valid bool
+
+	err := r.db.QueryRow(ctx,
+		`UPDATE api_keys
+        SET last_used_at = CURRENT_TIMESTAMP
+        WHERE key_hash = $1 AND revoked_at IS NULL
+        RETURNING true`,
+		keyHash,
+	).Scan(&valid)
+
+	if err == pgx.ErrNoRows {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return valid, nil
+}
