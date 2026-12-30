@@ -30,7 +30,7 @@ export function ApiKeyView() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const {data : session, isPending}= authClient.useSession();
   const username= session?.user.name;
-  const sessionStatus= !isPending && !username;
+  const sessionStatus= !isPending && !!username;
 
   //const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
