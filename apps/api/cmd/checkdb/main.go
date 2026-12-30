@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/anshu/atp/apps/api/internal/config"
-	"github.com/anshu/atp/apps/api/internal/database"
+	"github.com/0xanshu/atp/apps/api/internal/config"
+	"github.com/0xanshu/atp/apps/api/internal/database"
 )
 
 func main() {
