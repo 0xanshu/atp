@@ -28,8 +28,10 @@ export function ApiKeyView() {
   const copyTimerRef = useRef<number | undefined>(undefined);
   const [hasActiveKey, setHasActiveKey] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const {data : session}= authClient.useSession();
-  const username= session? session.user.name : console.error("User not found");
+  const {data : session, isPending}= authClient.useSession();
+  const username= session?.user.name;
+  const sessionStatus= !isPending && !username;
+
   //const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
   useEffect(() => {
@@ -58,6 +60,7 @@ export function ApiKeyView() {
   }, []);
 
   async function createApiKey() {
+    if (!username) return;
     setErrorMessage(null);
     setCopied(false);
     setPingReceivedAt(null);
@@ -165,6 +168,7 @@ export function ApiKeyView() {
           type="button"
           className="cursor-pointer rounded-lg bg-[var(--ad-accent)] px-3.5 py-2 text-[12.5px] font-medium text-white transition-transform duration-150 ease-[var(--ad-ease-out)] hover:opacity-90 active:scale-[0.96]"
           onClick={createApiKey}
+          disabled={!sessionStatus}
         >
           Create API key
         </button>
@@ -207,6 +211,7 @@ export function ApiKeyView() {
               type="button"
               className={OUTLINE_BUTTON_CLS}
               onClick={createApiKey}
+              disabled={!sessionStatus}
               >
               Create API key
               </button>
