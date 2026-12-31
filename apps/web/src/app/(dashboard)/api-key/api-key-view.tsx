@@ -14,6 +14,7 @@ import {
 } from "~/components/dashboard/ui";
 import { cn } from "~/lib/utils";
 import { apiUrl } from "~/lib/api";
+import { authClient } from "~/server/better-auth/client";
 
 //const HARDCODED_API_KEY = "atp_live_9f4c2b8e1a7d3c60e5f2b4a8";
 interface CreateKeyResponse {
@@ -27,6 +28,10 @@ export function ApiKeyView() {
   const copyTimerRef = useRef<number | undefined>(undefined);
   const [hasActiveKey, setHasActiveKey] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const {data : session, isPending}= authClient.useSession();
+  const username= session?.user.name;
+  const sessionStatus= !isPending && !!username;
+
   //const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
   useEffect(() => {
@@ -55,6 +60,7 @@ export function ApiKeyView() {
   }, []);
 
   async function createApiKey() {
+    if (!username) return;
     setErrorMessage(null);
     setCopied(false);
     setPingReceivedAt(null);
@@ -64,7 +70,7 @@ export function ApiKeyView() {
         method : 'POST',
         credentials : 'include',
         headers : {"Content-Type" : "application/json"},
-        body : JSON.stringify({name: "liza"}),
+        body : JSON.stringify({name: username}),
       });
       
       if(!response.ok){
@@ -121,7 +127,23 @@ export function ApiKeyView() {
     }
   }
 
-  function simulatePing() {
+  async function simulatePing() {
+  if (!apikey) return;
+
+  setErrorMessage(null);
+
+  try {
+    const response = await fetch(apiUrl("/v1/ping"), {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${apikey}`,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Ping failed (status ${response.status}).`);
+    }
+
     setPingReceivedAt(
       new Date().toLocaleTimeString([], {
         hour: "2-digit",
@@ -129,7 +151,12 @@ export function ApiKeyView() {
         second: "2-digit",
       }),
     );
+    } catch (error) {
+    setErrorMessage(
+      error instanceof Error ? error.message : "Ping failed.",
+    );
   }
+}
 
   return (
     <PageLayout
@@ -141,6 +168,7 @@ export function ApiKeyView() {
           type="button"
           className="cursor-pointer rounded-lg bg-[var(--ad-accent)] px-3.5 py-2 text-[12.5px] font-medium text-white transition-transform duration-150 ease-[var(--ad-ease-out)] hover:opacity-90 active:scale-[0.96]"
           onClick={createApiKey}
+          disabled={!sessionStatus}
         >
           Create API key
         </button>
@@ -183,6 +211,7 @@ export function ApiKeyView() {
               type="button"
               className={OUTLINE_BUTTON_CLS}
               onClick={createApiKey}
+              disabled={!sessionStatus}
               >
               Create API key
               </button>
@@ -235,7 +264,11 @@ export function ApiKeyView() {
                   ? `Received ping at ${pingReceivedAt}. Your API key is active.`
                   : "Waiting for your client to send a ping with this API key."}
               </p>
-
+              {errorMessage && (
+                <p className="m-0 text-[13px] text-red-500">
+                {errorMessage}
+              </p>
+              )}
               <code className="overflow-x-auto rounded-lg border border-[var(--ad-border)] bg-[var(--ad-surface)] px-3 py-2 font-mono text-[12px] text-[var(--ad-text)]">
                 {`curl -H "Authorization: Bearer ${apikey}" https://api.atp.markets/v1/ping`}
               </code>
