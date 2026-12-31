@@ -4,7 +4,6 @@ package limiter
 import (
 	"context"
 	"errors"
-	"strconv"
 
 	"github.com/redis/go-redis/v9"
 )
@@ -31,7 +30,7 @@ func (tb *TokenBucketLimiter) Reset(ctx context.Context, user string) error {
 }
 
 // Allow reports whether a request is allowed and how many tokens remain.
-func (tb *TokenBucketLimiter) Allow(ctx context.Context, user string) (bool, float64, error) {
+func (tb *TokenBucketLimiter) Allow(ctx context.Context, user string) (bool, error) {
 	script := `
 	local key = KEYS[1]
 
@@ -48,10 +47,10 @@ func (tb *TokenBucketLimiter) Allow(ctx context.Context, user string) (bool, flo
 	if isUserExist == 0 then
 	   local isCreated = redis.call("HSET",key,"tokens",capacity-1 ,"lastRefillTime",now)
 	    if isCreated == 0 then
-	       return {0, tonumber(redis.call("HGET",key,"tokens"))}
+	       return 0
 	    end 
 		redis.call("EXPIRE",key,86400)
-		return {1,capacity-1}
+		return 1
 	end
 
 	local token = tonumber(redis.call("HGET",key,"tokens"))
@@ -63,13 +62,13 @@ func (tb *TokenBucketLimiter) Allow(ctx context.Context, user string) (bool, flo
 	if token < 1 then
 	  redis.call("HSET",key,"tokens",token ,"lastRefillTime",now)
 	  redis.call("EXPIRE",key,86400)
-	  return {0,token}
+	  return 0
 	end
 
 	token = token -1
 	redis.call("HSET",key,"tokens",token ,"lastRefillTime",now)
 	redis.call("EXPIRE",key,86400)
-	return {1,token}
+	return 1
 	`
 	result, err := tb.Client.Eval(
 		ctx,
@@ -79,33 +78,12 @@ func (tb *TokenBucketLimiter) Allow(ctx context.Context, user string) (bool, flo
 		tb.RefillRate,
 	).Result()
 	if err != nil {
-		return false, 0, err
+		return false, err
 	}
 
-	vals, ok := result.([]interface{})
-	if !ok || len(vals) != 2 {
-		return false, 0, errors.New("unexpected result shape")
-	}
-	allowed, ok := vals[0].(int64)
+	allowed, ok := result.(int64)
 	if !ok {
-		return false, 0, errors.New("unexpected result type")
+		return false, errors.New("unexpected result type")
 	}
-	var tokensLeft float64
-
-	switch v := vals[1].(type) {
-	case int64:
-		tokensLeft = float64(v)
-	case float64:
-		tokensLeft = v
-	case string:
-		parsed, err := strconv.ParseFloat(v, 64)
-		if err != nil {
-			return false, 0, errors.New("unexpected tokens-left value")
-		}
-		tokensLeft = parsed
-	default:
-		return false, 0, errors.New("unexpected tokens-left type")
-	}
-
-	return allowed == 1, tokensLeft, nil
+	return allowed == 1, nil
 }

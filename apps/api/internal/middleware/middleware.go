@@ -20,15 +20,16 @@ import (
 
 type userIDKey struct{}
 
-// DummyUser adds a fixed user ID for local rate-limit testing.
-func DummyUser(userID string) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ctx := context.WithValue(r.Context(), userIDKey{}, userID)
-			next.ServeHTTP(w, r.WithContext(ctx))
-		})
-	}
-}
+// // DummyUser adds a fixed Ip address for local rate-limit testing.
+// func DummyUser() func(http.Handler) http.Handler {
+// 	return func(next http.Handler) http.Handler {
+// 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+// 			randomIP := fmt.Sprintf(%d.%d.%d.%d, rand.IntN(256), rand.IntN(256), rand.IntN(256), rand.IntN(256))
+// 			ctx := context.WithValue(r.Context(), userIDKey{}, randomIP)
+// 			next.ServeHTTP(w, r.WithContext(ctx))
+// 		})
+// 	}
+// }
 
 // RateLimit applies the configured token bucket to HTTP requests.
 func RateLimit(tb *limiter.TokenBucketLimiter) func(http.Handler) http.Handler {
@@ -36,15 +37,12 @@ func RateLimit(tb *limiter.TokenBucketLimiter) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			key := clientKey(r)
 
-			allowed, tokensleft, err := tb.Allow(r.Context(), key)
+			allowed, err := tb.Allow(r.Context(), key)
 			if err != nil {
 				log.Printf("rate limiter unavailable: %v", err)
 				next.ServeHTTP(w, r)
 				return
 			}
-
-			w.Header().Set("X-RateLimit-Limit", fmt.Sprintf("%d", tb.Capacity)) //dont know if to give user this too
-			w.Header().Set("X-RateLimit-Remaining", fmt.Sprintf("%.2f", tokensleft))
 
 			if !allowed {
 				retryAfter := 1
@@ -65,14 +63,6 @@ func RateLimit(tb *limiter.TokenBucketLimiter) func(http.Handler) http.Handler {
 }
 
 func clientKey(r *http.Request) string {
-	// If production
-	// the connection IP rather than a session-derived user ID.
-	if r.Context().Value(userIDKey{}) != nil {
-		if userID, ok := UserID(r.Context()); ok {
-			return "user:" + userID
-		}
-	}
-
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err == nil && host != "" {
 		return "ip:" + host

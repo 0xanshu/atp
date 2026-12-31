@@ -9,13 +9,14 @@ import (
 	"time"
 
 	application "github.com/0xanshu/atp/apps/api"
+	"github.com/0xanshu/atp/apps/api/internal/admin"
 	"github.com/0xanshu/atp/apps/api/internal/apikey"
 	"github.com/0xanshu/atp/apps/api/internal/config"
 	"github.com/0xanshu/atp/apps/api/internal/database"
 	"github.com/0xanshu/atp/apps/api/internal/games"
 	"github.com/0xanshu/atp/apps/api/internal/limiter"
+	marketprices "github.com/0xanshu/atp/apps/api/internal/market/market_prices_percentages"
 	"github.com/0xanshu/atp/apps/api/internal/middleware"
-	marketprices "github.com/0xanshu/atp/apps/api/market_prices_percentages"
 	"github.com/redis/go-redis/v9"
 	"github.com/rs/cors"
 )
@@ -84,22 +85,8 @@ func run() error {
 
 	gamesHandler := games.NewHandler(games.NewMemoryStore())
 	mux.Handle("GET /v1/games", user(http.HandlerFunc(gamesHandler.ListGames)))
-	if cfg.Env != "production" {
-		marketPricesHandler := middleware.DummyUser("test-user")(ratelimit(marketprices.Handler(myapp)))
-		mux.Handle("GET /market-prices-percentages", marketPricesHandler)
-	} else {
-		mux.Handle("GET /market-prices-percentages", ratelimit(user(marketprices.Handler(myapp))))
-	}
 
-	if cfg.Env != "production" {
-		mux.HandleFunc("DELETE /__test/rate-limit", func(w http.ResponseWriter, r *http.Request) {
-			if err := tb.Reset(r.Context(), "user:test-user"); err != nil {
-				http.Error(w, "could not reset test rate limit", http.StatusInternalServerError)
-				return
-			}
-			w.WriteHeader(http.StatusNoContent)
-		})
-	}
+	mux.Handle("GET /market-prices-percentages", ratelimit(user(marketprices.Handler(myapp))))
 
 	mux.HandleFunc("GET /v1/ping", apiHandler.Ping)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -107,8 +94,9 @@ func run() error {
 		_, _ = w.Write([]byte("ok"))
 	})
 
-	admin := middleware.SessionAuth(myapp)
-	mux.Handle("/internal", admin(http.HandlerFunc(getInternalData)))
+	adminverify := middleware.SessionAuth(myapp)
+
+	mux.Handle("GET /internal", adminverify(http.HandlerFunc(admin.GetInternalData)))
 
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
@@ -129,11 +117,4 @@ func run() error {
 		return fmt.Errorf("serve API: %w", err)
 	}
 	return nil
-}
-
-func getInternalData(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	if _, err := w.Write([]byte(`{"message": "hellooo"}`)); err != nil {
-		log.Printf("write internal response: %v", err)
-	}
 }

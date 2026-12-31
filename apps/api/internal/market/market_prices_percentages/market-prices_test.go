@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	application "github.com/0xanshu/atp/apps/api"
-	marketservices "github.com/0xanshu/atp/apps/api/internal/market_service"
+	marketservices "github.com/0xanshu/atp/apps/api/internal/market/market_service"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
