@@ -75,7 +75,7 @@ export function MarketsView() {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(apiUrl("/v1/games"), {
+      const response = await fetch(apiUrl("/api/games"), {
         method: "GET",
         credentials: "include",
         signal,
