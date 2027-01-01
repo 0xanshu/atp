@@ -14,6 +14,7 @@ type Dbupdate interface {
 	CreateKey(ctx context.Context, key APIKey, keyHash string) error
 	RevokeKey(ctx context.Context, userID string) error
 	ValidateKey(ctx context.Context, keyHash string) (bool, error)
+	GetUserIDByKey(ctx context.Context, keyHash string) (string, error)
 }
 
 // implements API key storage using PostgreSQL.
@@ -110,4 +111,22 @@ func (r *PostgresRepository) ValidateKey(ctx context.Context, keyHash string) (b
 		return false, err
 	}
 	return valid, nil
+}
+
+func (r *PostgresRepository) GetUserIDByKey(ctx context.Context, keyHash string) (string, error) {
+	var userID string
+
+	err := r.db.QueryRow(ctx,
+		`UPDATE api_keys
+        SET last_used_at = CURRENT_TIMESTAMP
+        WHERE key_hash = $1 AND revoked_at IS NULL
+        RETURNING user_id`,
+		keyHash,
+	).Scan(&userID)
+
+	if err != nil {
+		return "", err
+	}
+
+	return userID, nil
 }

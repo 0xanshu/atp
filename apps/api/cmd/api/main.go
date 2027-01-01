@@ -39,6 +39,7 @@ func main() {
 
 	user := middleware.UserAuth(db)
 	dbupdate := apikey.NewPostgresRepository(db)
+	apiKeyAuth := middleware.APIKeyAuth(dbupdate)
 	service := apikey.NewService(dbupdate)
 	apiHandler := apikey.NewHandler(service)
 
@@ -54,7 +55,9 @@ func main() {
 
 	// games api routes
 	gamesHandler := games.NewHandler(games.NewMemoryStore())
-	mux.Handle("GET /v1/games", user(http.HandlerFunc(gamesHandler.ListGames)))
+	mux.Handle("GET /api/games", user(http.HandlerFunc(gamesHandler.ListGames)))
+	mux.Handle("GET /v1/games", apiKeyAuth(http.HandlerFunc(gamesHandler.ListGames)))
+	mux.Handle("POST /v1/games", apiKeyAuth(http.HandlerFunc(gamesHandler.PlaceBet)))
 
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
