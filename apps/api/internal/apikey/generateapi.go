@@ -50,6 +50,10 @@ func hashing(secret string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+func HashKey(secret string) string {
+	return hashing(secret)
+}
+
 var ErrKeyAlreadyExists = errors.New("user already has an active API key")
 
 var ErrInvalidName = errors.New("name needed")

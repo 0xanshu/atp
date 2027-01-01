@@ -111,9 +111,9 @@ func (h *Handler) RevokeKey(w http.ResponseWriter, r *http.Request) {
 // Ping handles API key ping requests.
 func (h *Handler) Ping(w http.ResponseWriter, r *http.Request) {
 	authHeader := r.Header.Get("Authorization")
-	scheme, secret, found := strings.Cut(authHeader, "")
+	scheme, secret, found := strings.Cut(authHeader, " ")
 
-	if !found || strings.EqualFold(scheme, "Bearer ") {
+	if !found || !strings.EqualFold(scheme, "Bearer") {
 		http.Error(w, "missing API key", http.StatusUnauthorized)
 		return
 	}

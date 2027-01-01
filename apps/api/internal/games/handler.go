@@ -28,3 +28,7 @@ func (h *Handler) ListGames(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 }
+
+func (h *Handler) PlaceBet(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusOK)
+}
